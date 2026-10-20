@@ -152,6 +152,10 @@ public class Importer {
      * 结果回给界面确认了再真导 —— 冲扫包动辄上 GB，不能选完就闷头干。
      */
     public void beginZip() {
+        // 复位取消标志。跟 begin() 一样 —— 不复位的话，「停止导入」按过一次
+        // 之后，下一次压缩包导入会在拷贝第一个数据块时就被判定成已取消，
+        // 表现是进度弹窗一闪就关掉、什么都没导进来。
+        cancelled.set(false);
         Intent i = zipPicker();
         try {
             act.startActivityForResult(i, REQ_PICK_ZIP);
@@ -220,6 +224,14 @@ public class Importer {
         runZip(pendingZipNames);
     }
 
+    /** 丢掉已经拷出来的那份包。用户在确认弹窗上点取消时调 —— 几十上百 MB，
+     *  不能留到下次启动才清。 */
+    public void discardZip() {
+        ZipImporter.deleteQuietly(pendingZipFile);
+        pendingZipFile = null;
+        pendingZipNames = null;
+    }
+
     public void cancel() {
         cancelled.set(true);
     }
@@ -264,6 +276,8 @@ public class Importer {
 
     /** 选完压缩包：扫描不能占着主线程 —— onActivityResult 就在主线程上。 */
     private void onZipPicked(int resultCode, Intent data) {
+        // 上一次扫描留下的那份包先清掉 —— 用户可能扫完没导，又去选了别的
+        discardZip();
         if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
             cb.onFinished(Collections.emptyList(), Collections.emptyList(), true);
             return;

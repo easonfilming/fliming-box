@@ -11,10 +11,13 @@
    （写错会渲染成字符串 "undefined"，界面上是个突兀的灰字，不报错）
 4. 每个 Native.xxx 调用是否都在垫片里有实现
    （漏了就是「弹窗切过去了，然后什么都没发生」）
+5. Java 里 call/fail 的每个回调，JS 里是否都有 window.__bridge.onXxx
+   （漏了就是「界面停在进度弹窗上不动」，而且 Java 侧的 try/catch 看不见）
 
 用法:  python check_js.py [file.html]
 """
 import io
+import os
 import re
 import sys
 
@@ -146,6 +149,28 @@ def check_native(src):
     return sorted(used - defined), len(defined)
 
 
+def check_bridge(src, root):
+    """Java 里 call("onXxx") / fail("onXxx") 的每个回调，JS 都要有
+    window.__bridge.onXxx。
+
+    漏了的后果很隐蔽：evaluateJavascript 里是 TypeError，而异常发生在
+    WebView 里，Java 侧的 try/catch 看不见；界面则停在上一个状态不动。
+    onImportError 就这么漏了一整版 —— 导入没能开始时，进度弹窗一直挂着。"""
+    java_dir = os.path.join(root, 'app', 'src', 'main', 'java', 'com', 'filmbox', 'archive')
+    if not os.path.isdir(java_dir):
+        return None, 0
+    defined = set(re.findall(r'__bridge\.([A-Za-z_]\w*)\s*=\s*function', src))
+    called = set()
+    for name in os.listdir(java_dir):
+        if not name.endswith('.java'):
+            continue
+        txt = io.open(os.path.join(java_dir, name), encoding='utf-8').read()
+        called |= set(re.findall(r'\b(?:call|fail)\("(on[A-Za-z]+)"', txt))
+    if not called:
+        return None, 0
+    return sorted(called - defined), len(called)
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else 'prototype/film-archive-app.html'
     src = io.open(path, encoding='utf-8').read()
@@ -182,6 +207,16 @@ def main():
         bad += 1
     else:
         print('  OK    icons      %5d 个，全部有定义' % icon_total)
+
+    bad_bridge, bridge_total = check_bridge(src, os.path.dirname(os.path.dirname(
+        os.path.abspath(path))))
+    if bad_bridge is None:
+        print('  --    bridge     没找到 Java 源码，跳过')
+    elif bad_bridge:
+        print('  FAIL  Java 调了但 JS 没实现的回调: %s' % ', '.join(bad_bridge))
+        bad += 1
+    else:
+        print('  OK    bridge     %5d 个，全部有实现' % bridge_total)
 
     if bad:
         sys.exit(1)

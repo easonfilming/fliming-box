@@ -208,6 +208,12 @@ public class Bridge implements Importer.Callback, Capture.Callback {
         }
     }
 
+    /** 用户取消了确认弹窗：把已经拷出来的那份压缩包删掉。 */
+    @JavascriptInterface
+    public void discardZip() {
+        if (importer != null) importer.discardZip();
+    }
+
     @JavascriptInterface
     public void cancelImport() {
         if (importer != null) importer.cancel();

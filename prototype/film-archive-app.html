@@ -2445,6 +2445,11 @@ var Native = (function(){
       if (isNative && raw.cancelImport) raw.cancelImport();
     },
 
+    /** 取消压缩包导入时把已经拷出来的那份包删掉。 */
+    discardZip: function(){
+      if (isNative && raw.discardZip) raw.discardZip();
+    },
+
     deletePhotos: function(rollId, ids){
       if (isNative && raw.deletePhotos) {
         raw.deletePhotos(JSON.stringify({ rollId: rollId, ids: ids }));
@@ -4382,7 +4387,7 @@ function sheetZipConfirm(rollId){
         I.check + '开始导入</button>' +
     '</div>' +
     '<div class="sheet-actions single" style="margin-top:8px">' +
-      '<button class="btn ghost" data-act="closeSheet">取消</button>' +
+      '<button class="btn ghost" data-act="zipCancel">取消</button>' +
     '</div>';
 }
 
@@ -4436,6 +4441,19 @@ window.__bridge.onImportProgress = function(json){
   };
   if (o.error) Native.log('warn', '导入失败 ' + (o.failedName || '') + '：' + o.error);
   if (state.sheet === 'importing') renderSheet();
+};
+
+/* 原生侧连导入都没能开始（缺 rollId、请求格式不对之类）。
+   这个回调以前**根本不存在** —— Java 那边 call("onImportError") 在 WebView
+   里是 TypeError，界面就停在「正在导入」上不动，还以为在干活。 */
+window.__bridge.onImportError = function(json){
+  var o = {};
+  try { o = JSON.parse(json) || {}; } catch(e){}
+  state.importProgress = null;
+  closeSheet();
+  render(true);
+  toast('导入没能开始：' + (o.message || '未知错误'));
+  Native.log('error', '导入没能开始：' + (o.message || ''));
 };
 
 /* 压缩包扫描完了。要么弹确认，要么把不能导的原因说清楚。 */
@@ -5872,6 +5890,14 @@ document.getElementById('phone').addEventListener('click', function(e){
       state.sheetArg = { roll: d.roll };
       renderSheet();
       Native.pickZip();
+      break;
+
+    case 'zipCancel':
+      // 取消要顺手把拷出来的那份包删掉。几十上百 MB，留到下次启动才清太浪费，
+      // 而且用户再扫一个就是两份。
+      Native.discardZip();
+      state.zipScan = null;
+      closeSheet();
       break;
 
     case 'zipStart':
