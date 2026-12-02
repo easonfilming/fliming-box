@@ -13,16 +13,22 @@ $tc     = "$root\toolchain"
 $jdk    = "$tc\jdk-17"
 $sdk    = "$tc\android-sdk"
 $gradle = "$tc\gradle-8.9\bin\gradle.bat"
-$py     = "D:\Python\python.exe"
 $out    = "$root\out"
+
+$pyCmd = Get-Command python -ErrorAction SilentlyContinue
+if ($pyCmd) {
+    $py = $pyCmd.Source
+} elseif (Test-Path "D:\Python\python.exe") {
+    $py = "D:\Python\python.exe"
+} else {
+    throw "找不到 Python，请确认 python 已加入 PATH"
+}
 
 foreach ($p in @("$jdk\bin\javac.exe", $gradle, "$sdk\platforms\android-34\android.jar")) {
     if (-not (Test-Path $p)) { throw "工具链不完整，先跑 setup_toolchain.ps1（缺 $p）" }
 }
-if (-not (Test-Path $py)) { throw "找不到 Python: $py" }
 
-# PATH 上的 java 是 Oracle JRE 1.8，Gradle 8.9 + AGP 起不来。
-# gradle.properties 里还有一道 org.gradle.java.home，这里是第二道。
+# PATH 上的 java 可能是旧版本，显式传入 JAVA_HOME 与 -Dorg.gradle.java.home 两道保险。
 $env:JAVA_HOME        = $jdk
 $env:ANDROID_SDK_ROOT = $sdk
 $env:ANDROID_HOME     = $sdk
@@ -30,7 +36,13 @@ $env:GRADLE_USER_HOME = "$root\.gradle-home"
 
 New-Item -ItemType Directory -Force $out | Out-Null
 
+# ---------- 0. 静态检查 ----------
+Write-Output "=== [0/3] 静态检查 prototype/film-archive-app.html ==="
+& $py "$root\check_js.py" "$root\prototype\film-archive-app.html"
+if ($LASTEXITCODE -ne 0) { throw "check_js.py 静态检查未通过" }
+
 # ---------- 1. 生成 assets ----------
+Write-Output ""
 Write-Output "=== [1/3] 生成 app/src/main/assets/index.html ==="
 & $py "$root\build_assets.py"
 if ($LASTEXITCODE -ne 0) { throw "build_assets.py 失败" }
@@ -39,9 +51,10 @@ if ($LASTEXITCODE -ne 0) { throw "build_assets.py 失败" }
 Write-Output ""
 Write-Output "=== [2/3] gradle :app:assembleRelease ==="
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
+$javaProp = "-Dorg.gradle.java.home=" + ($jdk -replace '\\', '/')
 # 不用 -x lintVitalRelease：lint { checkReleaseBuilds false } 之下这个任务
 # 根本不会被创建，-x 一个不存在的任务反而会硬失败
-& $gradle -p $root :app:assembleRelease --console=plain
+& $gradle -p $root $javaProp :app:assembleRelease --console=plain
 if ($LASTEXITCODE -ne 0) {
     # Gradle 守护进程偶尔占着 dex 输出文件不放（Windows 文件锁），
     # 表现为 mergeDexRelease 报「另一个程序正在使用此文件」。停掉守护进程重试一次。
@@ -49,7 +62,7 @@ if ($LASTEXITCODE -ne 0) {
     Write-Output "  构建失败，停掉守护进程后重试一次…"
     & $gradle -p $root --stop | Out-Null
     Start-Sleep -Seconds 3
-    & $gradle -p $root :app:assembleRelease --console=plain
+    & $gradle -p $root $javaProp :app:assembleRelease --console=plain
 }
 if ($LASTEXITCODE -ne 0) { throw "Gradle 构建失败（exit $LASTEXITCODE）" }
 $sw.Stop()

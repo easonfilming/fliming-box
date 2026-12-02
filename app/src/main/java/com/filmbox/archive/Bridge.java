@@ -26,7 +26,7 @@ import java.util.concurrent.Executors;
  * 所以规则是：任何可能超过 16ms 的方法一律 void 立即返回，结果用 evaluateJavascript
  * 回调过去。导入 36 张要十几秒，绝不能同步。
  */
-public class Bridge implements Importer.Callback, Capture.Callback {
+public class Bridge implements Importer.Callback, Capture.Callback, BackupManager.Callback {
 
     private static final String TAG = "FilmboxBridge";
 
@@ -44,6 +44,7 @@ public class Bridge implements Importer.Callback, Capture.Callback {
 
     private Importer importer;
     private Capture capture;
+    private BackupManager backup;
     private volatile String pendingRollId = "";
     private volatile boolean dead = false;
 
@@ -61,6 +62,10 @@ public class Bridge implements Importer.Callback, Capture.Callback {
 
     public void attach(Capture c) {
         this.capture = c;
+    }
+
+    public void attach(BackupManager b) {
+        this.backup = b;
     }
 
     /** Activity 销毁后所有回调都要停，否则会往一个已 destroy 的 WebView 上打。 */
@@ -325,10 +330,20 @@ public class Bridge implements Importer.Callback, Capture.Callback {
                     }
                 }
 
+                // 清理落在 tmp/ 里的临时原图，避免越积越多
+                try {
+                    String tmpRoot = photos.tmp.getCanonicalPath() + File.separator;
+                    if (src.getCanonicalPath().startsWith(tmpRoot)) {
+                        deleteQuietly(src);
+                    }
+                } catch (Exception ignored) {}
+
+                long ver = System.currentTimeMillis();
                 JSONObject r = new JSONObject();
                 r.put("gearId", gearId);
+                r.put("ver", ver);
                 // 时间戳穿透缓存：PathHandler 对 /gear/ 发的是 immutable
-                r.put("url", "/gear/" + gearId + ".png?t=" + System.currentTimeMillis());
+                r.put("url", "/gear/" + gearId + ".png?t=" + ver);
                 call("onGearPhotoSet", r.toString());
             } catch (Exception e) {
                 Log.e(TAG, "设置设备照片失败", e);
@@ -412,30 +427,118 @@ public class Bridge implements Importer.Callback, Capture.Callback {
         call("onCaptureDone", o.toString());
     }
 
-    /** 删掉一卷的照片文件。元数据的删除由 JS 侧负责，这里只管文件。 */
+    /** 删掉一卷或若干张照片文件。放到 io 线程执行，绝不阻塞 JavaBridge 线程。 */
     @JavascriptInterface
     public void deletePhotos(String reqJson) {
+        final String rollId;
+        final String[] pids;
         try {
             JSONObject o = new JSONObject(reqJson);
-            String rollId = o.optString("rollId", "");
+            rollId = o.optString("rollId", "");
             JSONArray ids = o.optJSONArray("ids");
-            int n = 0;
             if (ids != null) {
-                for (int i = 0; i < ids.length(); i++) {
-                    String pid = ids.getString(i);
-                    if (deleteQuietly(photos.photoFile(rollId, pid))) n++;
-                    if (deleteQuietly(photos.thumbFile(rollId, pid))) n++;
-                    for (String ext : new String[]{"jpg", "jpeg", "png", "webp", "heic", "heif", "tif", "tiff", "bmp"}) {
-                        deleteQuietly(photos.originalFile(rollId, pid, ext));
-                    }
-                }
+                pids = new String[ids.length()];
+                for (int i = 0; i < ids.length(); i++) pids[i] = ids.getString(i);
+            } else {
+                pids = new String[0];
             }
-            JSONObject res = new JSONObject();
-            res.put("deleted", n);
-            call("onPhotosDeleted", res.toString());
         } catch (JSONException e) {
             fail("onPhotosDeleted", "请求格式错误: " + e.getMessage());
+            return;
         }
+
+        io.execute(() -> {
+            int n = 0;
+            String[] exts = new String[]{
+                    "jpg", "jpeg", "jpe", "jfif", "png", "webp", "heic", "heif", "tif", "tiff", "bmp"
+            };
+            for (String pid : pids) {
+                if (deleteQuietly(photos.photoFile(rollId, pid))) n++;
+                if (deleteQuietly(photos.thumbFile(rollId, pid))) n++;
+                for (String ext : exts) {
+                    deleteQuietly(photos.originalFile(rollId, pid, ext));
+                }
+            }
+            if (!rollId.isEmpty()) {
+                deleteDirIfEmpty(new File(photos.photos, rollId));
+                deleteDirIfEmpty(new File(photos.thumbs, rollId));
+                deleteDirIfEmpty(new File(photos.originals, rollId));
+            }
+            JSONObject res = new JSONObject();
+            try {
+                res.put("deleted", n);
+            } catch (JSONException ignored) {}
+            call("onPhotosDeleted", res.toString());
+        });
+    }
+
+    /** 删除单台器材的实物照片文件，避免删除设备或改用线稿后残留孤儿 PNG。 */
+    @JavascriptInterface
+    public void deleteGearPhoto(String reqJson) {
+        final String gearId;
+        try {
+            gearId = new JSONObject(reqJson).optString("gearId", "");
+        } catch (JSONException e) {
+            return;
+        }
+        if (gearId.isEmpty()) return;
+        io.execute(() -> deleteQuietly(new File(photos.gear, gearId + ".png")));
+    }
+
+    /** 导出整库备份（doc.json + photos + thumbs + gear + originals）。 */
+    @JavascriptInterface
+    public void exportBackup() {
+        if (backup == null) {
+            fail("onBackupError", "备份模块未就绪");
+            return;
+        }
+        act.runOnUiThread(() -> backup.beginExport());
+    }
+
+    /** 从备份 ZIP 恢复整库。 */
+    @JavascriptInterface
+    public void importBackup() {
+        if (backup == null) {
+            fail("onBackupError", "备份模块未就绪");
+            return;
+        }
+        act.runOnUiThread(() -> backup.beginImport());
+    }
+
+    @Override
+    public void onBackupExported(String fileName, int files, long bytes) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("action", "export");
+            o.put("fileName", fileName);
+            o.put("files", files);
+            o.put("bytes", bytes);
+        } catch (JSONException ignored) {}
+        call("onBackupDone", o.toString());
+    }
+
+    @Override
+    public void onBackupRestored(int files) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("action", "import");
+            o.put("files", files);
+        } catch (JSONException ignored) {}
+        call("onBackupDone", o.toString());
+    }
+
+    @Override
+    public void onBackupError(String message) {
+        fail("onBackupError", message);
+    }
+
+    @Override
+    public void onBackupCancelled() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("cancelled", true);
+        } catch (JSONException ignored) {}
+        call("onBackupDone", o.toString());
     }
 
     /** 清空所有照片文件。元数据由 JS 侧清 —— 只清元数据而文件还在的话，
@@ -468,6 +571,15 @@ public class Bridge implements Importer.Callback, Capture.Callback {
             if (f.delete()) n++;
         }
         return n;
+    }
+
+    private static void deleteDirIfEmpty(File dir) {
+        try {
+            if (dir.isDirectory()) {
+                String[] kids = dir.list();
+                if (kids != null && kids.length == 0) dir.delete();
+            }
+        } catch (SecurityException ignored) {}
     }
 
     private static boolean deleteQuietly(File f) {

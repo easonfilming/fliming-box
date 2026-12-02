@@ -348,10 +348,10 @@ public class PhotoStore {
         int dot = name.lastIndexOf('.');
         if (dot < 0 || dot == name.length() - 1) return "jpg";
         String e = name.substring(dot + 1).toLowerCase();
-        // 只留安全的白名单，避免把奇怪的后缀写进文件名
-        if (e.equals("jpg") || e.equals("jpeg") || e.equals("png")
-                || e.equals("webp") || e.equals("heic") || e.equals("heif")
-                || e.equals("tif") || e.equals("tiff") || e.equals("bmp")) {
+        // 只留安全的白名单，避免把奇怪的后缀写进文件名（与 ZipImporter.IMG_EXT 对齐）
+        if (e.equals("jpg") || e.equals("jpeg") || e.equals("jpe") || e.equals("jfif")
+                || e.equals("png") || e.equals("webp") || e.equals("heic")
+                || e.equals("heif") || e.equals("tif") || e.equals("tiff") || e.equals("bmp")) {
             return e;
         }
         return "jpg";

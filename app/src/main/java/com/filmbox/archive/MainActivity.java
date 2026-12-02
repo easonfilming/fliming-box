@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -38,6 +37,7 @@ public class MainActivity extends Activity {
     private PhotoStore photos;
     private Importer importer;
     private Capture capture;
+    private BackupManager backup;
 
     /** 主题切换时同步系统栏。页面管 CSS，这里管状态栏/导航栏。 */
     public static void applyThemeBars(Activity act, String theme) {
@@ -123,12 +123,14 @@ public class MainActivity extends Activity {
         bridge = new Bridge(this, web, store, photos);
         importer = new Importer(this, photos, bridge);
         capture = new Capture(this, photos.tmp, bridge);
+        backup = new BackupManager(this, store, photos, bridge);
         bridge.attach(importer);
         bridge.attach(capture);
+        bridge.attach(backup);
         web.addJavascriptInterface(bridge, "AndroidBridge");
 
-        // 这个项目的失败模式全是静默的，没有 chrome://inspect 就是盲调
-        WebView.setWebContentsDebuggingEnabled(true);
+        // 调试构建开启 chrome://inspect，正式发布包关闭调试端口
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
 
         setContentView(web);
         applyThemeBars(this, "darkroom");
@@ -140,6 +142,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (importer != null) importer.onActivityResult(req, res, data);
         if (capture != null) capture.onActivityResult(req, res, data);
+        if (backup != null) backup.onActivityResult(req, res, data);
     }
 
     @Override
@@ -150,12 +153,23 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    public boolean onKeyDown(int code, KeyEvent e) {
-        if (code == KeyEvent.KEYCODE_BACK && web != null && web.canGoBack()) {
-            web.goBack();
-            return true;
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        // 前端是单页应用（无 history.pushState），用 onBackPressed 同时覆盖物理返回键和全面屏侧滑手势。
+        // 优先让 JS 关弹窗 / 退回列表；JS 返回非 "true" 时才真正退出 App。
+        if (web != null) {
+            web.evaluateJavascript("(window.__onBack&&window.__onBack())?true:false", val -> {
+                if (!"true".equals(val)) {
+                    if (web != null && web.canGoBack()) {
+                        web.goBack();
+                    } else if (!isFinishing()) {
+                        finish();
+                    }
+                }
+            });
+            return;
         }
-        return super.onKeyDown(code, e);
+        super.onBackPressed();
     }
 
     @Override
