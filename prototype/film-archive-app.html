@@ -2423,7 +2423,7 @@ html[data-theme="paper"] .stockalert{background:rgba(186,62,40,.08);border-color
 .fmtbadge{background:rgba(128,154,190,.14);border:1px solid rgba(128,154,190,.36);color:#A7C0E0}
 html[data-theme="paper"] .fmtbadge{background:rgba(58,88,128,.09);border-color:rgba(58,88,128,.28);color:#355682}
 
-/* 红笔圈选（暗房腊笔圈） */
+/* 红笔圈选（暗房腊笔圈：仅在用户主动开启导出选项时印在画面上，平时在片边帧号做克制红点提示，不遮挡照片） */
 .frbox, .cs-f{position:relative}
 .fr-pick, .cs-pick{
   position:absolute;
@@ -2432,6 +2432,27 @@ html[data-theme="paper"] .fmtbadge{background:rgba(58,88,128,.09);border-color:r
   z-index:2;
 }
 .fr-pick svg, .cs-pick svg{width:100%;height:100%;display:block}
+.fr.fr-picked .frnum{color:#F26B55;opacity:1}
+.fr.fr-picked .frnum::before{
+  content:"";
+  display:inline-block;
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:#E03E2D;
+  margin-right:4px;
+  vertical-align:1px;
+}
+.fn-pick-dot, .sp-fav-dot{
+  display:inline-block;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:#E03E2D;
+  vertical-align:middle;
+}
+.fn-pick-dot{margin-right:6px;vertical-align:1px}
+.sp-fav-dot{width:5px;height:5px;margin-right:3px;vertical-align:1px}
 .fr-note-dot{
   position:absolute;
   bottom:4px;
@@ -3728,24 +3749,24 @@ function pushInfo(roll){
 
 function greaseCircleSVG(){
   return '<svg viewBox="0 0 120 80" preserveAspectRatio="none" aria-hidden="true">' +
-    '<path d="M18 14 C46 5 94 7 109 25 C119 42 106 67 74 73 C39 78 9 65 8 42 C7 22 25 11 58 10" ' +
-      'fill="none" stroke="#E03E2D" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" opacity=".92"/>' +
-    '<path d="M22 17 C50 9 92 11 106 28" fill="none" stroke="#FF7961" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>' +
+    '<path d="M12 10 C44 3 98 5 113 21 C121 40 110 70 76 76 C37 80 6 69 5 42 C4 20 22 7 58 6" ' +
+      'fill="none" stroke="#E03E2D" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" opacity=".84"/>' +
+    '<path d="M16 12 C48 6 96 8 110 23" fill="none" stroke="#FF7961" stroke-width="1" stroke-linecap="round" opacity=".45"/>' +
   '</svg>';
 }
 
 function drawGreaseCircleCanvas(g, x, y, w, h){
   g.save();
-  g.strokeStyle = 'rgba(224, 62, 45, 0.92)';
-  g.lineWidth = Math.max(3, Math.round(Math.min(w, h) * 0.035));
+  g.strokeStyle = 'rgba(224, 62, 45, 0.84)';
+  g.lineWidth = Math.max(2.5, Math.round(Math.min(w, h) * 0.024));
   g.lineCap = 'round';
   g.lineJoin = 'round';
   g.beginPath();
-  g.moveTo(x + w * 0.16, y + h * 0.16);
-  g.bezierCurveTo(x + w * 0.42, y + h * 0.04, x + w * 0.86, y + h * 0.08, x + w * 0.92, y + h * 0.34);
-  g.bezierCurveTo(x + w * 0.98, y + h * 0.62, x + w * 0.84, y + h * 0.90, x + w * 0.54, y + h * 0.92);
-  g.bezierCurveTo(x + w * 0.22, y + h * 0.94, x + w * 0.05, y + h * 0.74, x + w * 0.07, y + h * 0.46);
-  g.bezierCurveTo(x + w * 0.08, y + h * 0.24, x + w * 0.24, y + h * 0.10, x + w * 0.50, y + h * 0.11);
+  g.moveTo(x + w * 0.11, y + h * 0.11);
+  g.bezierCurveTo(x + w * 0.42, y + h * 0.02, x + w * 0.89, y + h * 0.05, x + w * 0.95, y + h * 0.30);
+  g.bezierCurveTo(x + w * 1.00, y + h * 0.62, x + w * 0.88, y + h * 0.94, x + w * 0.56, y + h * 0.96);
+  g.bezierCurveTo(x + w * 0.20, y + h * 0.97, x + w * 0.03, y + h * 0.78, x + w * 0.04, y + h * 0.46);
+  g.bezierCurveTo(x + w * 0.05, y + h * 0.20, x + w * 0.22, y + h * 0.07, x + w * 0.50, y + h * 0.07);
   g.stroke();
   g.restore();
 }
@@ -3851,12 +3872,54 @@ function frameInner(roll, fr, kind, bw, bh){
 }
 
 /* ============================================================
-   真实胶片视觉档案（片基色调 / 片边型号边字 / 59 款预设真实暗盒 & 120 卷轴）
+   真实胶片视觉档案（片基色调 / 片边型号边字 / 124 款预设真实暗盒 & 120 卷轴）
    每款预设暗盒均对照实物暗盒照片还原版式、配色与竖排/横排印刷结构；
+   匹配顺序严格遵循「品牌显式规则优先、具体型号优先」，避免如乐凯 C200 误命中富士 C200。
    用户自行输入的非预设胶卷使用独立的通用工作室暗盒外观以作区分。
    ============================================================ */
 var FILM_PROFILES = [
-  /* ---------- 柯达 KODAK (13) ---------- */
+  /* ---------- 乐凯 & 国产 LUCKY / CN (11) — 置前避免 C200/C400/PAN100 与富士/伊尔福冲突 ---------- */
+  { re:/(?:乐凯|LUCKY)[\s\-]*SHD\s*100|\bSHD\s*100\b/i, preset:true, brand:'LUCKY', short:'SHD 100', code:'LUCKY SHD 100', batch:'SHD100', base:'bw',
+    can:{ tpl:'lucky-bw', bg:'#EAECEF', red:'#D4221C', ac:'#1E4B88', iso:'100',
+      p120:{ top:'#D4221C', topTx:'#FFFFFF', body:'#F0F1F3', bodyTx:'#1E4B88', band:'#1E4B88', bandTx:'#FFFFFF' } } },
+  { re:/(?:乐凯|LUCKY)[\s\-]*SHD\s*400|\bSHD\s*400\b/i, preset:true, brand:'LUCKY', short:'SHD 400', code:'LUCKY SHD 400', batch:'SHD400', base:'bw',
+    can:{ tpl:'lucky-bw', bg:'#E6E9EC', red:'#D4221C', ac:'#1C544B', iso:'400',
+      p120:{ top:'#D4221C', topTx:'#FFFFFF', body:'#F0F1F3', bodyTx:'#1C2428', band:'#262A2E', bandTx:'#FFFFFF' } } },
+  { re:/(?:乐凯|LUCKY)[\s\-]*PAN\s*100/i, preset:true, brand:'LUCKY', short:'PAN 100', code:'LUCKY NEW PAN 100', batch:'PAN100', base:'bw',
+    can:{ tpl:'lucky-bw', bg:'#ECEEE9', red:'#B81E18', ac:'#22252A', iso:'100',
+      p120:{ top:'#B81E18', topTx:'#FFFFFF', body:'#ECEEE9', bodyTx:'#1C1E22', band:'#22252A', bandTx:'#FFFFFF' } } },
+  { re:/彩韵\s*200/i, preset:true, brand:'LUCKY', short:'彩韵 200', code:'LUCKY COLOR 200', batch:'CY200', base:'c41',
+    can:{ tpl:'lucky-color', bg:'#D4221C', gold:'#F2BA1C', isoCol:'#22A648', iso:'200',
+      p120:{ top:'#D4221C', topTx:'#FFF4DC', body:'#F2BA1C', bodyTx:'#B81E18', band:'#22A648', bandTx:'#FFFFFF' } } },
+  { re:/彩韵\s*400/i, preset:true, brand:'LUCKY', short:'彩韵 400', code:'LUCKY COLOR 400', batch:'CY400', base:'c41',
+    can:{ tpl:'lucky-color', bg:'#D4221C', gold:'#F2BA1C', isoCol:'#32B83A', iso:'400',
+      p120:{ top:'#D4221C', topTx:'#FFF4DC', body:'#F2BA1C', bodyTx:'#B81E18', band:'#D4221C', bandTx:'#F8E048' } } },
+  { re:/(?:乐凯|LUCKY)[\s\-]*SUPER\s*200/i, preset:true, brand:'LUCKY', short:'SUPER 200', code:'LUCKY SUPER 200', batch:'SP200', base:'c41',
+    can:{ tpl:'lucky-color', bg:'#C6201A', gold:'#F5C838', isoCol:'#1A5EC2', iso:'200',
+      p120:{ top:'#C6201A', topTx:'#FFF4DC', body:'#F5C838', bodyTx:'#9E1814', band:'#1A5EC2', bandTx:'#FFFFFF' } } },
+  { re:/(?:乐凯|LUCKY)[\s\-]*(?:COLOR\s*)?C?\s*200/i, preset:true, brand:'LUCKY', short:'C200', code:'LUCKY C200 COLOR', batch:'LC200', base:'c41',
+    can:{ tpl:'lucky-new', bg:'#CF231C', white:'#F7F5F0', badge:'#1E9E46', badgeTx:'#FFFFFF', iso:'C200',
+      p120:{ top:'#CF231C', topTx:'#FFFFFF', body:'#F7F5F0', bodyTx:'#CF231C', band:'#1E9E46', bandTx:'#FFFFFF' } } },
+  { re:/(?:乐凯|LUCKY)[\s\-]*(?:COLOR\s*)?C?\s*400/i, preset:true, brand:'LUCKY', short:'C400', code:'LUCKY C400 COLOR', batch:'LC400', base:'c41',
+    can:{ tpl:'lucky-new', bg:'#C41E18', white:'#F7F5F0', badge:'#1B5EC0', badgeTx:'#FFFFFF', iso:'C400',
+      p120:{ top:'#C41E18', topTx:'#FFFFFF', body:'#F7F5F0', bodyTx:'#C41E18', band:'#1B5EC0', bandTx:'#FFFFFF' } } },
+  { re:/(?:上海|SHANGHAI).*GP3.*400|GP3\s*400/i, preset:true, brand:'SHANGHAI', short:'GP3 400', code:'SHANGHAI GP3 400', batch:'GP3-400', base:'bw',
+    can:{ tpl:'cn-retro', top:'#14161A', topTx:'#F2F2EE', body:'#D8DCE0', bodyTx:'#14161A', band:'#A82420', bandTx:'#FFF6EE', title:'上海', sub:'GP3', iso:'400',
+      p120:{ top:'#14161A', topTx:'#FFFFFF', body:'#D8DCE0', bodyTx:'#14161A', band:'#A82420', bandTx:'#FFFFFF' } } },
+  { re:/上海|GP3/i, preset:true, brand:'SHANGHAI', short:'GP3 100', code:'SHANGHAI GP3 100', batch:'GP3', base:'bw',
+    can:{ tpl:'cn-retro', top:'#181A1E', topTx:'#F2F2EE', body:'#EAECEB', bodyTx:'#181A1E', band:'#2C323B', bandTx:'#F2F2EE', title:'上海', sub:'GP3', iso:'100',
+      p120:{ top:'#181A1E', topTx:'#FFFFFF', body:'#EAECEB', bodyTx:'#181A1E', band:'#2C323B', bandTx:'#FFFFFF' } } },
+  { re:/公元|\bERA\b/i, preset:true, brand:'ERA', short:'ERA 100', code:'ERA 100 PAN', batch:'ERA', base:'bw',
+    can:{ tpl:'cn-retro', top:'#1C3F7A', topTx:'#F6EFE2', body:'#EFE8D8', bodyTx:'#1C3258', band:'#B82C26', bandTx:'#FFF6E8', title:'公元', sub:'ERA', iso:'100',
+      p120:{ top:'#1C3F7A', topTx:'#F6EFE2', body:'#EFE8D8', bodyTx:'#1C3258', band:'#B82C26', bandTx:'#FFF6E8' } } },
+
+  /* ---------- 柯达 KODAK (25) ---------- */
+  { re:/PORTRA\s*160\s*NC/i, preset:true, brand:'KODAK', short:'160NC', code:'KODAK PORTRA 160NC', batch:'160NC', base:'c41',
+    can:{ tpl:'kodak-pro', proc:'C-41', body:'#181A1E', topBg:'#24272D', topTx:'#EAEAE6', note:'#E6C66A', tx:'#F5F5F2', left:'PORTRA 160NC', right:'160NC', iso:'160',
+      p120:{ top:'#E6C66A', topTx:'#16130C', body:'#EFE6D2', bodyTx:'#261D12', band:'#7E9A74', bandTx:'#FFFFFF' } } },
+  { re:/PORTRA\s*400\s*VC/i, preset:true, brand:'KODAK', short:'400VC', code:'KODAK PORTRA 400VC', batch:'400VC', base:'c41',
+    can:{ tpl:'kodak-pro', proc:'C-41', body:'#181618', topBg:'#262225', topTx:'#EAEAE6', note:'#F2A218', tx:'#F5F5F2', left:'PORTRA 400VC', right:'400VC', iso:'400',
+      p120:{ top:'#F2A218', topTx:'#16130C', body:'#F0DFC0', bodyTx:'#261C10', band:'#C84A28', bandTx:'#FFFFFF' } } },
   { re:/PORTRA\s*400/i, preset:true, brand:'KODAK', short:'PORTRA 400', code:'KODAK 400 PORTRA', batch:'5006', base:'c41',
     can:{ tpl:'kodak-pro', proc:'C-41', body:'#151517', topBg:'#1D1D20', topTx:'#EAEAE6', note:'#F5BA16', tx:'#F5F5F2', left:'PORTRA 400', right:'PORTRA 400', iso:'400',
       p120:{ top:'#F5BA16', topTx:'#16130C', body:'#F0E2C4', bodyTx:'#261C10', band:'#B87E36', bandTx:'#FFF8EC' } } },
@@ -3869,21 +3932,51 @@ var FILM_PROFILES = [
   { re:/EKTAR/i, preset:true, brand:'KODAK', short:'Ektar 100', code:'KODAK 100 EKTAR', batch:'4024', base:'c41',
     can:{ tpl:'kodak-pro', proc:'C-41', body:'#141416', topBg:'#1C1C1F', topTx:'#EAEAE6', note:'#F5BA16', tx:'#F6F6F2', left:'Ektar 100', right:'Ektar 100', iso:'100', italic:true,
       p120:{ top:'#F5BA16', topTx:'#16130C', body:'#181718', bodyTx:'#F5EFE6', band:'#CC2C24', bandTx:'#FFF6F2' } } },
+  { re:/GOLD\s*100/i, preset:true, brand:'KODAK', short:'GOLD 100', code:'KODAK 100-6 GA', batch:'GA100', base:'c41',
+    can:{ tpl:'kodak-gold', body:'#F6C116', bar:'#151517', barTx:'#F6C116', tx:'#141414', brandTx:'#B8281D', iso:'100', sub:'GOLD',
+      p120:{ top:'#151517', topTx:'#F6C116', body:'#F6C116', bodyTx:'#16130A', band:'#D44820', bandTx:'#FFF6E6' } } },
   { re:/GOLD\s*200/i, preset:true, brand:'KODAK', short:'GOLD 200', code:'KODAK 200-6 GB', batch:'GB200', base:'c41',
     can:{ tpl:'kodak-gold', body:'#F6B50A', bar:'#151517', barTx:'#F6B50A', tx:'#141414', brandTx:'#141414', iso:'200', sub:'GOLD',
       p120:{ top:'#151517', topTx:'#F6B50A', body:'#F6B50A', bodyTx:'#16130A', band:'#CC3322', bandTx:'#FFF6E6' } } },
+  { re:/GOLD\s*400/i, preset:true, brand:'KODAK', short:'GOLD 400', code:'KODAK 400-6 GC', batch:'GC400', base:'c41',
+    can:{ tpl:'kodak-gold', body:'#F4A80A', bar:'#151517', barTx:'#F4A80A', tx:'#141414', brandTx:'#B8281D', iso:'400', sub:'GOLD', accent:'#C62820',
+      p120:{ top:'#151517', topTx:'#F4A80A', body:'#F4A80A', bodyTx:'#16130A', band:'#C62820', bandTx:'#FFF6E6' } } },
   { re:/COLORPLUS/i, preset:true, brand:'KODAK', short:'COLORPLUS', code:'KODAK 200-7', batch:'VR200', base:'c41',
     can:{ tpl:'kodak-gold', body:'#F4BD1E', bar:'#151517', barTx:'#F4BD1E', tx:'#141414', brandTx:'#B8281D', iso:'200', sub:'ColorPlus', outline:true,
       p120:{ top:'#151517', topTx:'#F4BD1E', body:'#F4BD1E', bodyTx:'#1A140A', band:'#D8561F', bandTx:'#FFF6E8' } } },
   { re:/ULTRA\s*MAX/i, preset:true, brand:'KODAK', short:'ULTRAMAX', code:'KODAK 400-8 GC', batch:'GC400', base:'c41',
     can:{ tpl:'kodak-gold', body:'#F6B50A', bar:'#151517', barTx:'#F6B50A', tx:'#141414', brandTx:'#141414', iso:'400', sub:'ULTRAMAX', accent:'#1C4E9E',
       p120:{ top:'#162340', topTx:'#F6B50A', body:'#F6B50A', bodyTx:'#15130C', band:'#1C4E9E', bandTx:'#F6F8FF' } } },
+  { re:/(?:KODAK\s*)?(?:MAX|GT|FUNSAVER)\s*800/i, preset:true, brand:'KODAK', short:'MAX 800', code:'KODAK GT 800-5', batch:'GT800', base:'c41',
+    can:{ tpl:'kodak-gold', body:'#F5B00C', bar:'#142552', barTx:'#F5B00C', tx:'#142552', brandTx:'#C8241C', iso:'800', sub:'MAX', accent:'#C8241C',
+      p120:{ top:'#142552', topTx:'#F5B00C', body:'#F5B00C', bodyTx:'#142552', band:'#C8241C', bandTx:'#FFFFFF' } } },
   { re:/PRO\s*IMAGE/i, preset:true, brand:'KODAK', short:'Pro Image', code:'KODAK PROIMAGE 100', batch:'PI100', base:'c41',
     can:{ tpl:'kodak-proimg', proc:'C-41', body:'#F5B914', tx:'#1C366B', side:'#141518', sideTx:'#F5F4EE', label:'Pro Image 100', sideLbl:'Kodak Pro',
       p120:{ top:'#1C366B', topTx:'#F5B914', body:'#F5E8C8', bodyTx:'#1C366B', band:'#F5B914', bandTx:'#1C366B' } } },
-  { re:/EKTACHROME|E100/i, preset:true, brand:'KODAK', short:'E100', code:'KODAK E100 EKTACHROME', batch:'7024', base:'e6',
+  { re:/KODACHROME/i, preset:true, brand:'KODAK', short:'K64', code:'KODAK KR 64 KODACHROME', batch:'KR64', base:'e6',
+    can:{ tpl:'kodak-proimg', proc:'K-14', body:'#F2B40E', tx:'#B81E18', side:'#141416', sideTx:'#F2B40E', label:'KR 64', sub:'KODACHROME', sideLbl:'Kodak',
+      p120:{ top:'#141416', topTx:'#F2B40E', body:'#F2B40E', bodyTx:'#141416', band:'#B81E18', bandTx:'#FFF6E8' } } },
+  { re:/EKTACHROME|\bE100\b/i, preset:true, brand:'KODAK', short:'E100', code:'KODAK E100 EKTACHROME', batch:'7024', base:'e6',
     can:{ tpl:'kodak-proimg', proc:'E-6', body:'#1F5EC8', tx:'#FFFFFF', side:'#F5BA16', sideTx:'#B8241C', label:'E100', sub:'EKTACHROME', sideLbl:'Kodak Pro',
       p120:{ top:'#F5BA16', topTx:'#16130C', body:'#EFECE6', bodyTx:'#18202C', band:'#1F5EC8', bandTx:'#FFFFFF' } } },
+  { re:/VISION\s*3.*50D|\b5203\b/i, preset:true, brand:'KODAK', short:'V3 50D', code:'KODAK 5203 VISION3', batch:'5203', base:'ecn2',
+    can:{ tpl:'kodak-vision', bg:'#15161A', ac:'#1A95D8', acTx:'#FFFFFF', stock:'5203', label:'50D', sub:'VISION3',
+      p120:{ top:'#15161A', topTx:'#F5BA16', body:'#1E2128', bodyTx:'#FFFFFF', band:'#1A95D8', bandTx:'#FFFFFF' } } },
+  { re:/VISION\s*3.*200T|\b5213\b/i, preset:true, brand:'KODAK', short:'V3 200T', code:'KODAK 5213 VISION3', batch:'5213', base:'ecn2',
+    can:{ tpl:'kodak-vision', bg:'#15161A', ac:'#E87B1E', acTx:'#FFFFFF', stock:'5213', label:'200T', sub:'VISION3',
+      p120:{ top:'#15161A', topTx:'#F5BA16', body:'#1E2128', bodyTx:'#FFFFFF', band:'#E87B1E', bandTx:'#FFFFFF' } } },
+  { re:/VISION\s*3.*250D|\b5207\b/i, preset:true, brand:'KODAK', short:'V3 250D', code:'KODAK 5207 VISION3', batch:'5207', base:'ecn2',
+    can:{ tpl:'kodak-vision', bg:'#15161A', ac:'#28A860', acTx:'#FFFFFF', stock:'5207', label:'250D', sub:'VISION3',
+      p120:{ top:'#15161A', topTx:'#F5BA16', body:'#1E2128', bodyTx:'#FFFFFF', band:'#28A860', bandTx:'#FFFFFF' } } },
+  { re:/VISION\s*3.*500T|\b5219\b/i, preset:true, brand:'KODAK', short:'V3 500T', code:'KODAK 5219 VISION3', batch:'5219', base:'ecn2',
+    can:{ tpl:'kodak-vision', bg:'#15161A', ac:'#D63026', acTx:'#FFFFFF', stock:'5219', label:'500T', sub:'VISION3',
+      p120:{ top:'#15161A', topTx:'#F5BA16', body:'#1E2128', bodyTx:'#FFFFFF', band:'#D63026', bandTx:'#FFFFFF' } } },
+  { re:/DOUBLE-?X|\b5222\b/i, preset:true, brand:'KODAK', short:'5222 XX', code:'KODAK 5222 DOUBLE-X', batch:'5222', base:'bw',
+    can:{ tpl:'kodak-vision', bg:'#1A1B1E', ac:'#D8DCE2', acTx:'#141518', stock:'5222', label:'250', sub:'DOUBLE-X',
+      p120:{ top:'#1A1B1E', topTx:'#F5BA16', body:'#282B30', bodyTx:'#F2F4F8', band:'#D8DCE2', bandTx:'#141518' } } },
+  { re:/PLUS-?X|125PX/i, preset:true, brand:'KODAK', short:'125PX', code:'KODAK 125PX PLUS-X', batch:'5062', base:'bw',
+    can:{ tpl:'kodak-pro', proc:'B&W', body:'#E6E9ED', topBg:'#CFD4DA', topTx:'#16171A', note:'#F5BA16', tx:'#1D6E48', left:'125PX', right:'PLUS-X', iso:'125',
+      p120:{ top:'#F5BA16', topTx:'#16130C', body:'#E6E9ED', bodyTx:'#1D6E48', band:'#1D6E48', bandTx:'#FFFFFF' } } },
   { re:/TRI-?X/i, preset:true, brand:'KODAK', short:'400TX', code:'KODAK 400TX', batch:'5063', base:'bw',
     can:{ tpl:'kodak-pro', proc:'B&W', body:'#EAECEF', topBg:'#D5D8DD', topTx:'#16171A', note:'#F5BA16', tx:'#141518', left:'400TX', right:'400TX', iso:'400',
       p120:{ top:'#F5BA16', topTx:'#16130C', body:'#191A1D', bodyTx:'#F2EEE6', band:'#3A3C42', bandTx:'#F5BA16' } } },
@@ -3897,16 +3990,25 @@ var FILM_PROFILES = [
     can:{ tpl:'kodak-pro', proc:'B&W', body:'#EAECEF', topBg:'#D5D8DD', topTx:'#16171A', note:'#F5BA16', tx:'#18191C', left:'400 TMAX', right:'400 TMAX', iso:'400',
       p120:{ top:'#F5BA16', topTx:'#16130C', body:'#26282C', bodyTx:'#ECEEF2', band:'#949AA4', bandTx:'#14161A' } } },
 
-  /* ---------- 富士 FUJIFILM (10) ---------- */
+  /* ---------- 富士 FUJIFILM (24) ---------- */
   { re:/PRO\s*400H/i, preset:true, brand:'FUJIFILM', short:'PRO 400H', code:'FUJI PRO 400H', batch:'NPH', base:'c41',
     can:{ tpl:'fuji-split', lCode:'PRO', b1:'#18191C', b1Tx:'#ECC834', b1Lbl:'PRO', b1Sub:'400H', b2:'#C43252', b3:'#179247', b3Tx:'#FFFFFF', b3Lbl:'FUJIFILM',
       p120:{ top:'#179247', topTx:'#FFFFFF', body:'#E8F2EC', bodyTx:'#142C1E', band:'#191A1D', bandTx:'#ECC834' } } },
+  { re:/PRO\s*160\s*NS|PRO\s*160/i, preset:true, brand:'FUJIFILM', short:'PRO 160NS', code:'FUJI PRO 160NS', batch:'NS', base:'c41',
+    can:{ tpl:'fuji-split', lCode:'NS', b1:'#18191C', b1Tx:'#68D2E8', b1Lbl:'PRO', b1Sub:'160NS', b2:'#2A8EC4', b3:'#179247', b3Tx:'#FFFFFF', b3Lbl:'FUJIFILM',
+      p120:{ top:'#179247', topTx:'#FFFFFF', body:'#E6F0F4', bodyTx:'#143448', band:'#18191C', bandTx:'#68D2E8' } } },
   { re:/PROVIA\s*100F/i, preset:true, brand:'FUJIFILM', short:'PROVIA 100F', code:'FUJI RDP III PROVIA', batch:'RDP III', base:'e6',
     can:{ tpl:'fuji-split', lCode:'RDP', b1:'#179247', b1Tx:'#FFFFFF', b1Lbl:'FUJICHROME', b2:'#2A3692', b2Tx:'#FFFFFF', b2Lbl:'PROVIA', b2Sub:'100F', b3:'#141619', b4:'#179247',
       p120:{ top:'#179247', topTx:'#FFFFFF', body:'#EDF0F5', bodyTx:'#1F2A6E', band:'#2A3692', bandTx:'#FFFFFF' } } },
   { re:/PROVIA\s*400X/i, preset:true, brand:'FUJIFILM', short:'PROVIA 400X', code:'FUJI RXP PROVIA 400X', batch:'RXP', base:'e6',
     can:{ tpl:'fuji-split', lCode:'RXP', b1:'#179247', b1Tx:'#FFFFFF', b1Lbl:'FUJICHROME', b2:'#16171A', b2Tx:'#FFFFFF', b2Lbl:'PROVIA', b2Sub:'400X', b3:'#0095D6', b4:'#179247',
       p120:{ top:'#179247', topTx:'#FFFFFF', body:'#181A1E', bodyTx:'#FFFFFF', band:'#0095D6', bandTx:'#FFFFFF' } } },
+  { re:/ASTIA\s*100F|ASTIA/i, preset:true, brand:'FUJIFILM', short:'ASTIA 100F', code:'FUJI RAP 100F ASTIA', batch:'RAP', base:'e6',
+    can:{ tpl:'fuji-split', lCode:'RAP', b1:'#179247', b1Tx:'#FFFFFF', b1Lbl:'FUJICHROME', b2:'#C44A7E', b2Tx:'#FFFFFF', b2Lbl:'ASTIA', b2Sub:'100F', b3:'#16171A', b4:'#179247',
+      p120:{ top:'#179247', topTx:'#FFFFFF', body:'#F5EEF2', bodyTx:'#8E2452', band:'#C44A7E', bandTx:'#FFFFFF' } } },
+  { re:/SENSIA/i, preset:true, brand:'FUJIFILM', short:'SENSIA 100', code:'FUJI RA SENSIA 100', batch:'RA100', base:'e6',
+    can:{ tpl:'fuji-split', lCode:'RA', b1:'#179247', b1Tx:'#FFFFFF', b1Lbl:'SENSIA', b1Sub:'100', b2:'#2A82C8', b3:'#F4F5F3', b3Tx:'#1B4E84', b3Lbl:'FUJIFILM',
+      p120:{ top:'#179247', topTx:'#FFFFFF', body:'#EAF2FA', bodyTx:'#1B4E84', band:'#2A82C8', bandTx:'#FFFFFF' } } },
   { re:/VELVIA\s*50/i, preset:true, brand:'FUJIFILM', short:'Velvia 50', code:'FUJI RVP 50 VELVIA', batch:'RVP 50', base:'e6',
     can:{ tpl:'fuji-split', lCode:'RVP', lAccent:'#1E5CC4', b1:'#179247', b1Tx:'#FFFFFF', b1Lbl:'FUJIFILM', b1Sub:'ISO 50', b2:'#179247', b3:'#F4F5F3', b3Tx:'#141517', b3Lbl:'Velvia 50', tallTop:true,
       p120:{ top:'#179247', topTx:'#FFFFFF', body:'#179247', bodyTx:'#FFFFFF', band:'#F4F5F3', bandTx:'#151618' } } },
@@ -3916,20 +4018,71 @@ var FILM_PROFILES = [
   { re:/ACROS/i, preset:true, brand:'FUJIFILM', short:'ACROS II', code:'FUJI NEOPAN ACROS II', batch:'ACROS', base:'bw',
     can:{ tpl:'fuji-split', lCode:'135', lBg:'#179247', lTx:'#FFFFFF', b1:'#179247', b1Tx:'#FFFFFF', b1Lbl:'NEOPAN', b1Sub:'100', b2:'#F4F5F3', b2Tx:'#141517', b2Lbl:'ACROS', b3:'#151618', b3Tx:'#D6D8DC', b3Lbl:'II',
       p120:{ top:'#179247', topTx:'#FFFFFF', body:'#F4F5F3', bodyTx:'#151618', band:'#16171A', bandTx:'#5AD291' } } },
+  { re:/NEOPAN.*1600|SUPER\s*PRESTO/i, preset:true, brand:'FUJIFILM', short:'NEOPAN 1600', code:'FUJI NEOPAN 1600', batch:'N1600', base:'bw',
+    can:{ tpl:'fuji-split', lCode:'NP', lBg:'#16171A', lTx:'#F4F5F3', b1:'#16171A', b1Tx:'#FFFFFF', b1Lbl:'NEOPAN', b1Sub:'1600', b2:'#E63028', b3:'#F4F5F3', b3Tx:'#16171A', b3Lbl:'PRESTO',
+      p120:{ top:'#16171A', topTx:'#FFFFFF', body:'#24262A', bodyTx:'#FFFFFF', band:'#E63028', bandTx:'#FFFFFF' } } },
+  { re:/NEOPAN.*400|PRESTO/i, preset:true, brand:'FUJIFILM', short:'NEOPAN 400', code:'FUJI NEOPAN 400', batch:'N400', base:'bw',
+    can:{ tpl:'fuji-split', lCode:'NP', lBg:'#16171A', lTx:'#F4F5F3', b1:'#16171A', b1Tx:'#FFFFFF', b1Lbl:'NEOPAN', b1Sub:'400', b2:'#179247', b3:'#F4F5F3', b3Tx:'#16171A', b3Lbl:'PRESTO',
+      p120:{ top:'#16171A', topTx:'#FFFFFF', body:'#E8EAE8', bodyTx:'#16171A', band:'#179247', bandTx:'#FFFFFF' } } },
+  { re:/NATURA\s*1600|月光\s*1600/i, preset:true, brand:'FUJIFILM', short:'NATURA 1600', code:'FUJI NATURA 1600', batch:'N1600', base:'c41',
+    can:{ tpl:'fuji-split', lCode:'NT', b1:'#1D2744', b1Tx:'#F2D27A', b1Lbl:'NATURA', b1Sub:'1600', b2:'#E86E34', b3:'#179247', b3Tx:'#FFFFFF', b3Lbl:'FUJIFILM',
+      p120:{ top:'#1D2744', topTx:'#F2D27A', body:'#253258', bodyTx:'#F2D27A', band:'#E86E34', bandTx:'#FFFFFF' } } },
+  { re:/VENUS\s*800|金星\s*800/i, preset:true, brand:'FUJIFILM', short:'VENUS 800', code:'FUJI SUPERIA VENUS 800', batch:'CV800', base:'c41',
+    can:{ tpl:'fuji-split', lCode:'CV', b1:'#179247', b1Tx:'#FFFFFF', b1Lbl:'SUPERIA', b2:'#C42854', b2Tx:'#F8DC78', b2Lbl:'VENUS', b2Sub:'800', b3:'#181B24', b4:'#179247',
+      p120:{ top:'#179247', topTx:'#FFFFFF', body:'#C42854', bodyTx:'#F8DC78', band:'#181B24', bandTx:'#FFFFFF' } } },
+  { re:/REALA/i, preset:true, brand:'FUJIFILM', short:'REALA 100', code:'FUJI CS 100 REALA', batch:'CS100', base:'c41',
+    can:{ tpl:'fuji-split', lCode:'CS', b1:'#179247', b1Tx:'#FFFFFF', b1Lbl:'FUJICOLOR', b2:'#E63A2A', b2Tx:'#FFFFFF', b2Lbl:'REALA', b2Sub:'100', b3:'#14161A', b4:'#179247',
+      p120:{ top:'#179247', topTx:'#FFFFFF', body:'#F4F5F3', bodyTx:'#C82E22', band:'#E63A2A', bandTx:'#FFFFFF' } } },
   { re:/SUPERIA\s*X-?TRA/i, preset:true, brand:'FUJIFILM', short:'X-TRA 400', code:'FUJI SUPERIA 400', batch:'CH-13', base:'c41',
     can:{ tpl:'fuji-xtra', lCode:'CH', bg:'#179247', pill:'#F4F5F3', pillTx:'#141618', label:'X-TRA 400', sideLbl:'SUPERIA',
       p120:{ top:'#179247', topTx:'#FFFFFF', body:'#F4F5F3', bodyTx:'#141618', band:'#D1322A', bandTx:'#FFFFFF' } } },
   { re:/SUPERIA\s*PREMIUM/i, preset:true, brand:'FUJIFILM', short:'PREMIUM', code:'FUJI SUPERIA PREM 400', batch:'CH-JP', base:'c41',
     can:{ tpl:'fuji-split', lCode:'CH', b1:'#179247', b1Tx:'#FFFFFF', b1Lbl:'FUJIFILM', b2:'#131C32', b2Tx:'#F0C230', b2Lbl:'PREMIUM', b3:'#F4F5F3', b3Tx:'#D62820', b3Lbl:'400',
       p120:{ top:'#179247', topTx:'#FFFFFF', body:'#131C32', bodyTx:'#F0C230', band:'#D62820', bandTx:'#FFFFFF' } } },
-  { re:/FUJIFILM\s*C200|\bC200\b/i, preset:true, brand:'FUJIFILM', short:'C200', code:'FUJI CA 200', batch:'CA135', base:'c41',
+  { re:/SUPERIA\s*200/i, preset:true, brand:'FUJIFILM', short:'SUPERIA 200', code:'FUJI SUPERIA 200', batch:'CA-200', base:'c41',
+    can:{ tpl:'fuji-xtra', lCode:'CA', bg:'#179247', pill:'#F5C828', pillTx:'#141618', label:'SUPERIA 200', sideLbl:'FUJIFILM',
+      p120:{ top:'#179247', topTx:'#FFFFFF', body:'#F5C828', bodyTx:'#141618', band:'#179247', bandTx:'#FFFFFF' } } },
+  { re:/SUPERIA\s*100/i, preset:true, brand:'FUJIFILM', short:'SUPERIA 100', code:'FUJI SUPERIA 100', batch:'CN-100', base:'c41',
+    can:{ tpl:'fuji-xtra', lCode:'CN', bg:'#179247', pill:'#E8F2EC', pillTx:'#145C32', label:'SUPERIA 100', sideLbl:'FUJIFILM',
+      p120:{ top:'#179247', topTx:'#FFFFFF', body:'#E8F2EC', bodyTx:'#145C32', band:'#179247', bandTx:'#FFFFFF' } } },
+  { re:/(?:FUJI(?:FILM|COLOR)?|富士)[\s\-]*(?:INDUSTRIAL|业务(?:用)?)\s*400|业务\s*400/i, preset:true, brand:'FUJIFILM', short:'业务 400', code:'FUJI INDUSTRIAL 400', batch:'S400', base:'c41',
+    can:{ tpl:'fuji-industrial', bg:'#ECEEEB', band:'#179247', tx:'#141618', isoCol:'#179247', iso:'400', sub:'INDUSTRIAL',
+      p120:{ top:'#179247', topTx:'#FFFFFF', body:'#ECEEEB', bodyTx:'#141618', band:'#179247', bandTx:'#FFFFFF' } } },
+  { re:/(?:FUJI(?:FILM|COLOR)?|富士)[\s\-]*(?:COLOR|INDUSTRIAL|业务(?:用)?|RECORD)?[\s\-]*100(?:\s|$)|业务\s*100/i, preset:true, brand:'FUJIFILM', short:'COLOR 100', code:'FUJI CN 100', batch:'CN100', base:'c41',
+    can:{ tpl:'fuji-industrial', bg:'#F3F5F2', band:'#179247', tx:'#141618', isoCol:'#D62820', iso:'100', sub:'FUJICOLOR',
+      p120:{ top:'#179247', topTx:'#FFFFFF', body:'#F3F5F2', bodyTx:'#D62820', band:'#179247', bandTx:'#FFFFFF' } } },
+  { re:/(?:FUJI(?:FILM|COLOR)?|富士)[\s\-]*C\s*200|^C200$/i, preset:true, brand:'FUJIFILM', short:'C200', code:'FUJI CA 200', batch:'CA135', base:'c41',
     can:{ tpl:'fuji-c200', lCode:'CA', top:'#F4F5F3', topTx:'#141517', iso:'200', bot:'#179247', botTx:'#FFFFFF', sub:'FUJICOLOR',
       p120:{ top:'#F4F5F3', topTx:'#141517', body:'#179247', bodyTx:'#FFFFFF', band:'#12783A', bandTx:'#FFFFFF' } } },
+  { re:/(?:FUJIFILM|FUJICOLOR|富士)[\s\-]*200(?:\s|$)/i, preset:true, brand:'FUJIFILM', short:'FUJI 200', code:'FUJIFILM 200', batch:'F200', base:'c41',
+    can:{ tpl:'fuji-c200', lCode:'200', top:'#179247', topTx:'#FFFFFF', iso:'200', bot:'#F4F5F3', botTx:'#179247', sub:'FUJIFILM',
+      p120:{ top:'#179247', topTx:'#FFFFFF', body:'#F4F5F3', bodyTx:'#179247', band:'#179247', bandTx:'#FFFFFF' } } },
+  { re:/(?:FUJIFILM|FUJICOLOR|富士)[\s\-]*400(?:\s|$)/i, preset:true, brand:'FUJIFILM', short:'FUJI 400', code:'FUJIFILM 400', batch:'F400', base:'c41',
+    can:{ tpl:'fuji-c200', lCode:'400', top:'#179247', topTx:'#FFFFFF', iso:'400', bot:'#182026', botTx:'#FFFFFF', sub:'FUJIFILM',
+      p120:{ top:'#179247', topTx:'#FFFFFF', body:'#182026', bodyTx:'#FFFFFF', band:'#179247', bandTx:'#FFFFFF' } } },
   { re:/ETERNA/i, preset:true, brand:'FUJIFILM', short:'ETERNA', code:'FUJI ETERNA 500T', batch:'8573', base:'ecn2',
     can:{ tpl:'fuji-split', lCode:'8573', b1:'#179247', b1Tx:'#FFFFFF', b1Lbl:'FUJIFILM', b2:'#1D2126', b2Tx:'#5CC6E8', b2Lbl:'ETERNA', b2Sub:'500T', b3:'#D46A28', b4:'#179247',
       p120:{ top:'#179247', topTx:'#FFFFFF', body:'#1D2126', bodyTx:'#5CC6E8', band:'#D46A28', bandTx:'#FFFFFF' } } },
 
-  /* ---------- 伊尔福 ILFORD (11) ---------- */
+  /* ---------- 伊尔福 & 哈曼 ILFORD / HARMAN (17) ---------- */
+  { re:/PHOENIX\s*(?:II|2)|蓝凤凰/i, preset:true, brand:'HARMAN', short:'PHOENIX II', code:'HARMAN PHOENIX II 200', batch:'PHX2', base:'c41',
+    can:{ tpl:'harman-phoenix', bg:'#1444A6', wing:'#2E92F2', ac:'#FF7A22', tx:'#FFFFFF', model:'PHOENIX II', iso:'200',
+      p120:{ top:'#1444A6', topTx:'#FFFFFF', body:'#1C5ED4', bodyTx:'#FFFFFF', band:'#FF7A22', bandTx:'#FFFFFF' } } },
+  { re:/PHOENIX|红凤凰|哈曼凤凰/i, preset:true, brand:'HARMAN', short:'PHOENIX', code:'HARMAN PHOENIX 200', batch:'PHX1', base:'c41',
+    can:{ tpl:'harman-phoenix', bg:'#181518', wing:'#D63022', ac:'#F59A1C', tx:'#FFF6EC', model:'PHOENIX', iso:'200',
+      p120:{ top:'#181518', topTx:'#F59A1C', body:'#D63022', bodyTx:'#FFF6EC', band:'#181518', bandTx:'#FFFFFF' } } },
+  { re:/HARMAN\s*RED|哈曼红/i, preset:true, brand:'HARMAN', short:'RED 125', code:'HARMAN RED 125', batch:'HRED', base:'c41',
+    can:{ tpl:'harman-phoenix', bg:'#9E1618', wing:'#D82824', ac:'#161518', tx:'#FFF4EC', model:'RED 125', iso:'125',
+      p120:{ top:'#161518', topTx:'#FFFFFF', body:'#B81E1E', bodyTx:'#FFFFFF', band:'#161518', bandTx:'#F26A5A' } } },
+  { re:/KENTMERE.*100/i, preset:true, brand:'KENTMERE', short:'PAN 100', code:'KENTMERE PAN 100', batch:'K100', base:'bw',
+    can:{ tpl:'kentmere', bg:'#E6E8EC', blue:'#1D72B8', red:'#1E8E62', iso:'100',
+      p120:{ top:'#1D72B8', topTx:'#FFFFFF', body:'#E6E8EC', bodyTx:'#1E8E62', band:'#1D72B8', bandTx:'#FFFFFF' } } },
+  { re:/KENTMERE.*200/i, preset:true, brand:'KENTMERE', short:'PAN 200', code:'KENTMERE PAN 200', batch:'K200', base:'bw',
+    can:{ tpl:'kentmere', bg:'#1B1D22', blue:'#E6E8EC', red:'#E88A24', iso:'200',
+      p120:{ top:'#1B1D22', topTx:'#E88A24', body:'#E6E8EC', bodyTx:'#1B1D22', band:'#E88A24', bandTx:'#141518' } } },
+  { re:/KENTMERE/i, preset:true, brand:'KENTMERE', short:'PAN 400', code:'KENTMERE PAN 400', batch:'K400', base:'bw',
+    can:{ tpl:'kentmere', bg:'#E6E8EC', blue:'#3B62A8', red:'#C25058', iso:'400',
+      p120:{ top:'#3B62A8', topTx:'#FFFFFF', body:'#E6E8EC', bodyTx:'#C25058', band:'#3B62A8', bandTx:'#FFFFFF' } } },
   { re:/HP5/i, preset:true, brand:'ILFORD', short:'HP5', code:'ILFORD HP5 PLUS 400', batch:'HP5+', base:'bw',
     can:{ tpl:'ilford-vert', bg:'#F3F4F1', tx:'#141517', ac:'#14AE4A', model:'HP5', sub:'PLUS 400',
       p120:{ top:'#161719', topTx:'#FFFFFF', body:'#F3F4F1', bodyTx:'#141517', band:'#14AE4A', bandTx:'#FFFFFF' } } },
@@ -3964,7 +4117,7 @@ var FILM_PROFILES = [
     can:{ tpl:'ilford-vert', bg:'#18181B', tx:'#F5F5F2', ac:'#E61A76', model:'PAN', sub:'400',
       p120:{ top:'#18181B', topTx:'#FFFFFF', body:'#25262A', bodyTx:'#FFFFFF', band:'#E61A76', bandTx:'#FFFFFF' } } },
 
-  /* ---------- 柯尼卡 KONICA (6) ---------- */
+  /* ---------- 柯尼卡 KONICA (9) ---------- */
   { re:/CENTURIA\s*100/i, preset:true, brand:'KONICA', short:'CENTURIA', code:'KONICA JX 100', batch:'JX100', base:'c41',
     can:{ tpl:'konica', bg:'#1864C4', ac:'#16A69A', acTx:'#FFFFFF', model:'CENTURIA', iso:'100',
       p120:{ top:'#1864C4', topTx:'#FFFFFF', body:'#2276DC', bodyTx:'#FFFFFF', band:'#16A69A', bandTx:'#FFFFFF' } } },
@@ -3983,8 +4136,17 @@ var FILM_PROFILES = [
   { re:/KONICA\s*VX\s*400/i, preset:true, brand:'KONICA', short:'VX 400', code:'KONICA VX 400', batch:'VX400', base:'c41',
     can:{ tpl:'konica-vx', bg:'#1B51B0', box:'#15171C', isoCol:'#D83276', iso:'400',
       p120:{ top:'#1B51B0', topTx:'#FFFFFF', body:'#15171C', bodyTx:'#D83276', band:'#1B51B0', bandTx:'#FFFFFF' } } },
+  { re:/IMPRESSA/i, preset:true, brand:'KONICA', short:'IMPRESSA', code:'KONICA IMPRESSA 50', batch:'IMP50', base:'c41',
+    can:{ tpl:'konica', bg:'#1A243C', ac:'#D4A638', acTx:'#141518', model:'IMPRESSA', iso:'50',
+      p120:{ top:'#1A243C', topTx:'#D4A638', body:'#243252', bodyTx:'#FFFFFF', band:'#D4A638', bandTx:'#141518' } } },
+  { re:/KONICA.*PRO\s*160/i, preset:true, brand:'KONICA', short:'PRO 160', code:'KONICA PRO 160', batch:'KP160', base:'c41',
+    can:{ tpl:'konica', bg:'#163E8A', ac:'#E8D8A6', acTx:'#141820', model:'PRO 160', iso:'160',
+      p120:{ top:'#163E8A', topTx:'#FFFFFF', body:'#ECE4CE', bodyTx:'#163E8A', band:'#163E8A', bandTx:'#FFFFFF' } } },
+  { re:/SINBI/i, preset:true, brand:'KONICA', short:'SINBI 100', code:'KONICA SINBI 100', batch:'SB100', base:'e6',
+    can:{ tpl:'konica', bg:'#1C4294', ac:'#E23050', acTx:'#FFFFFF', model:'SINBI', iso:'100',
+      p120:{ top:'#1C4294', topTx:'#FFFFFF', body:'#2A56B4', bodyTx:'#FFFFFF', band:'#E23050', bandTx:'#FFFFFF' } } },
 
-  /* ---------- 爱克发 AGFA (9) ---------- */
+  /* ---------- 爱克发 AGFA (13) ---------- */
   { re:/VISTA\s*100/i, preset:true, brand:'AGFA', short:'vista', code:'AGFA VISTA 100', batch:'V100', base:'c41',
     can:{ tpl:'agfa-vista', bg:'#DC261E', badge:'#1E6BC4', badgeTx:'#FFFFFF', iso:'100',
       p120:{ top:'#DC261E', topTx:'#FFFFFF', body:'#DC261E', bodyTx:'#FFFFFF', band:'#1E6BC4', bandTx:'#FFFFFF' } } },
@@ -3997,6 +4159,18 @@ var FILM_PROFILES = [
   { re:/AGFA\s*ULTRA/i, preset:true, brand:'AGFA', short:'ULTRA', code:'AGFA ULTRA 100', batch:'U100', base:'c41',
     can:{ tpl:'agfa-pro', bg:'#C4C8CE', ac1:'#643296', ac2:'#E02820', ac3:'#F2A61A', model:'ULTRA', iso:'100',
       p120:{ top:'#DC261E', topTx:'#FFFFFF', body:'#C4C8CE', bodyTx:'#2A1E46', band:'#643296', bandTx:'#FFFFFF' } } },
+  { re:/OPTIMA\s*100/i, preset:true, brand:'AGFA', short:'OPTIMA', code:'AGFA OPTIMA II 100', batch:'OP100', base:'c41',
+    can:{ tpl:'agfa-pro', bg:'#C8CCD2', ac1:'#1C7A56', ac2:'#DC261E', ac3:'#F2B718', model:'OPTIMA', iso:'100',
+      p120:{ top:'#1C7A56', topTx:'#FFFFFF', body:'#D0D4DA', bodyTx:'#143828', band:'#DC261E', bandTx:'#FFFFFF' } } },
+  { re:/OPTIMA\s*400/i, preset:true, brand:'AGFA', short:'OPTIMA', code:'AGFA OPTIMA II 400', batch:'OP400', base:'c41',
+    can:{ tpl:'agfa-pro', bg:'#C4C8CE', ac1:'#D86618', ac2:'#DC261E', ac3:'#1C7A56', model:'OPTIMA', iso:'400',
+      p120:{ top:'#D86618', topTx:'#FFFFFF', body:'#D0D4DA', bodyTx:'#2C180A', band:'#DC261E', bandTx:'#FFFFFF' } } },
+  { re:/AGFA\s*PORTRAIT/i, preset:true, brand:'AGFA', short:'PORTRAIT', code:'AGFA PORTRAIT XPS 160', batch:'XPS160', base:'c41',
+    can:{ tpl:'agfa-pro', bg:'#DCE0E4', ac1:'#C86B86', ac2:'#8C3E58', ac3:'#E8B8C6', model:'PORTRAIT', iso:'160',
+      p120:{ top:'#C86B86', topTx:'#FFFFFF', body:'#F0E6EA', bodyTx:'#5A2236', band:'#8C3E58', bandTx:'#FFFFFF' } } },
+  { re:/SCALA/i, preset:true, brand:'AGFA', short:'SCALA', code:'AGFA SCALA 200X', batch:'SC200', base:'bw',
+    can:{ tpl:'agfa-pro', bg:'#222428', ac1:'#DC261E', ac2:'#141518', ac3:'#B8BCC4', model:'SCALA', iso:'200X',
+      p120:{ top:'#141518', topTx:'#FFFFFF', body:'#282B30', bodyTx:'#F2F4F8', band:'#DC261E', bandTx:'#FFFFFF' } } },
   { re:/CT\s*PRECISA/i, preset:true, brand:'AGFAPHOTO', short:'CT precisa', code:'AGFAPHOTO CT PRECISA 100', batch:'CT100', base:'e6',
     can:{ tpl:'agfa-precisa', bg:'#D8221A', strip:'#F2F3F0', topBox:'#4A4C50', ct:'#1698D8', iso:'100', label:'precisa',
       p120:{ top:'#D8221A', topTx:'#FFFFFF', body:'#F2F3F0', bodyTx:'#1698D8', band:'#D8221A', bandTx:'#FFFFFF' } } },
@@ -4013,39 +4187,84 @@ var FILM_PROFILES = [
     can:{ tpl:'agfa-apx', bg:'#B4BAC0', strip:'#F2F3F0', iso:'400',
       p120:{ top:'#202226', topTx:'#FFFFFF', body:'#B2B7BE', bodyTx:'#18191C', band:'#DC261E', bandTx:'#FFFFFF' } } },
 
-  /* ---------- 乐凯 LUCKY (4) ---------- */
-  { re:/SHD\s*100/i, preset:true, brand:'LUCKY', short:'SHD 100', code:'LUCKY SHD 100', batch:'SHD100', base:'bw',
-    can:{ tpl:'lucky-bw', bg:'#EAECEF', red:'#D4221C', ac:'#1E4B88', iso:'100',
-      p120:{ top:'#D4221C', topTx:'#FFFFFF', body:'#F0F1F3', bodyTx:'#1E4B88', band:'#1E4B88', bandTx:'#FFFFFF' } } },
-  { re:/SHD\s*400/i, preset:true, brand:'LUCKY', short:'SHD 400', code:'LUCKY SHD 400', batch:'SHD400', base:'bw',
-    can:{ tpl:'lucky-bw', bg:'#E6E9EC', red:'#D4221C', ac:'#1C544B', iso:'400',
-      p120:{ top:'#D4221C', topTx:'#FFFFFF', body:'#F0F1F3', bodyTx:'#1C2428', band:'#262A2E', bandTx:'#FFFFFF' } } },
-  { re:/彩韵\s*200|LUCKY.*200/i, preset:true, brand:'LUCKY', short:'彩韵 200', code:'LUCKY COLOR 200', batch:'C200', base:'c41',
-    can:{ tpl:'lucky-color', bg:'#D4221C', gold:'#F2BA1C', isoCol:'#22A648', iso:'200',
-      p120:{ top:'#D4221C', topTx:'#FFF4DC', body:'#F2BA1C', bodyTx:'#B81E18', band:'#22A648', bandTx:'#FFFFFF' } } },
-  { re:/彩韵\s*400|LUCKY.*400/i, preset:true, brand:'LUCKY', short:'彩韵 400', code:'LUCKY COLOR 400', batch:'C400', base:'c41',
-    can:{ tpl:'lucky-color', bg:'#D4221C', gold:'#F2BA1C', isoCol:'#32B83A', iso:'400',
-      p120:{ top:'#D4221C', topTx:'#FFF4DC', body:'#F2BA1C', bodyTx:'#B81E18', band:'#D4221C', bandTx:'#F8E048' } } },
+  /* ---------- Lomography (9) ---------- */
+  { re:/LOMO.*PURPLE/i, preset:true, brand:'LOMO', short:'PURPLE', code:'LOMOCHROME PURPLE', batch:'LP400', base:'c41',
+    can:{ tpl:'lomo', bg:'#562482', strip:'#E8C4F8', tx:'#F8E6FF', iso:'400', sub:'LOMOCHROME',
+      p120:{ top:'#562482', topTx:'#F8E6FF', body:'#7236A6', bodyTx:'#FFFFFF', band:'#E8C4F8', bandTx:'#341252' } } },
+  { re:/METROPOLIS/i, preset:true, brand:'LOMO', short:'METROPOLIS', code:'LOMOCHROME METROPOLIS', batch:'LM400', base:'c41',
+    can:{ tpl:'lomo', bg:'#28343E', strip:'#C6D2DC', tx:'#DCE8F0', iso:'400', sub:'METROPOLIS',
+      p120:{ top:'#1C242B', topTx:'#DCE8F0', body:'#384854', bodyTx:'#FFFFFF', band:'#D8A438', bandTx:'#15181C' } } },
+  { re:/TURQUOISE/i, preset:true, brand:'LOMO', short:'TURQUOISE', code:'LOMOCHROME TURQUOISE', batch:'LT400', base:'c41',
+    can:{ tpl:'lomo', bg:'#167884', strip:'#B8F0F2', tx:'#E6FCFC', iso:'400', sub:'TURQUOISE',
+      p120:{ top:'#125E68', topTx:'#E6FCFC', body:'#1D96A4', bodyTx:'#FFFFFF', band:'#F28C28', bandTx:'#181410' } } },
+  { re:/REDSCALE/i, preset:true, brand:'LOMO', short:'REDSCALE', code:'LOMO REDSCALE XR', batch:'RX200', base:'c41',
+    can:{ tpl:'lomo', bg:'#B4241A', strip:'#F5C438', tx:'#FFF4DC', iso:'200', sub:'REDSCALE',
+      p120:{ top:'#8E1A12', topTx:'#F5C438', body:'#C62E22', bodyTx:'#FFF4DC', band:'#F5C438', bandTx:'#5C100C' } } },
+  { re:/LADY\s*GREY/i, preset:true, brand:'LOMO', short:'LADY GREY', code:'LOMO LADY GREY 400', batch:'LG400', base:'bw',
+    can:{ tpl:'lomo', bg:'#2C2E32', strip:'#D6D8DC', tx:'#F2F4F6', iso:'400', sub:'LADY GREY',
+      p120:{ top:'#1C1E22', topTx:'#FFFFFF', body:'#666A72', bodyTx:'#FFFFFF', band:'#D6D8DC', bandTx:'#1C1E22' } } },
+  { re:/POTSDAM/i, preset:true, brand:'LOMO', short:'POTSDAM', code:'LOMO POTSDAM 100', batch:'KP100', base:'bw',
+    can:{ tpl:'lomo', bg:'#1E2226', strip:'#E2D8C4', tx:'#F2ECE0', iso:'100', sub:'POTSDAM',
+      p120:{ top:'#1E2226', topTx:'#E2D8C4', body:'#3A4046', bodyTx:'#F2ECE0', band:'#C49844', bandTx:'#181612' } } },
+  { re:/LOMO.*800/i, preset:true, brand:'LOMO', short:'CN 800', code:'LOMOGRAPHY COLOR 800', batch:'LC800', base:'c41',
+    can:{ tpl:'lomo', bg:'#181A24', strip:'#F25430', tx:'#F8F8F4', iso:'800', sub:'COLOR PRINT',
+      p120:{ top:'#181A24', topTx:'#FFFFFF', body:'#282C3A', bodyTx:'#FFFFFF', band:'#F25430', bandTx:'#FFFFFF' } } },
+  { re:/LOMO.*100/i, preset:true, brand:'LOMO', short:'CN 100', code:'LOMOGRAPHY COLOR 100', batch:'LC100', base:'c41',
+    can:{ tpl:'lomo', bg:'#1A2220', strip:'#30B886', tx:'#F6F8F6', iso:'100', sub:'COLOR PRINT',
+      p120:{ top:'#1A2220', topTx:'#FFFFFF', body:'#263430', bodyTx:'#FFFFFF', band:'#30B886', bandTx:'#10201A' } } },
+  { re:/LOMO/i, preset:true, brand:'LOMO', short:'CN 400', code:'LOMOGRAPHY COLOR 400', batch:'LOMO', base:'c41',
+    can:{ tpl:'lomo', bg:'#151517', strip:'#F2F3F0', tx:'#F5F5F2', iso:'400', sub:'COLOR PRINT',
+      p120:{ top:'#151517', topTx:'#FFFFFF', body:'#242428', bodyTx:'#FFFFFF', band:'#E59F3A', bandTx:'#151517' } } },
 
-  /* ---------- 其他 OTHERS (6) ---------- */
-  { re:/CINESTILL.*800|800T/i, preset:true, brand:'CineStill', short:'800T', code:'CineStill 800T', batch:'5219', base:'ecn2',
+  /* ---------- 电影 & 欧洲经典 CINESTILL / FOMA / ROLLEI / ADOX / FERRANIA / ORWO (16) ---------- */
+  { re:/CINESTILL.*800|^800T$/i, preset:true, brand:'CineStill', short:'800T', code:'CineStill 800T', batch:'5219', base:'ecn2',
     can:{ tpl:'cinestill', left:'#141517', right:'#D9261E', tick:'#D9261E', iso:'800T',
       p120:{ top:'#141517', topTx:'#FFFFFF', body:'#D9261E', bodyTx:'#FFFFFF', band:'#141517', bandTx:'#F2A038' } } },
-  { re:/CINESTILL.*50|50D/i, preset:true, brand:'CineStill', short:'50D', code:'CineStill 50D', batch:'5203', base:'ecn2',
+  { re:/CINESTILL.*400|^400D$/i, preset:true, brand:'CineStill', short:'400D', code:'CineStill 400D', batch:'CS400D', base:'c41',
+    can:{ tpl:'cinestill', left:'#141517', right:'#22965A', tick:'#22965A', iso:'400D',
+      p120:{ top:'#141517', topTx:'#FFFFFF', body:'#22965A', bodyTx:'#FFFFFF', band:'#141517', bandTx:'#88E8B4' } } },
+  { re:/CINESTILL.*50|^50D$/i, preset:true, brand:'CineStill', short:'50D', code:'CineStill 50D', batch:'5203', base:'ecn2',
     can:{ tpl:'cinestill', left:'#141517', right:'#1485D6', tick:'#1485D6', iso:'50D',
       p120:{ top:'#141517', topTx:'#FFFFFF', body:'#1485D6', bodyTx:'#FFFFFF', band:'#141517', bandTx:'#70CCF8' } } },
-  { re:/LOMO/i, preset:true, brand:'LOMO', short:'CN 400', code:'LOMOGRAPHY COLOR 400', batch:'LOMO', base:'c41',
-    can:{ tpl:'lomo', bg:'#151517', strip:'#F2F3F0', tx:'#F5F5F2', iso:'400',
-      p120:{ top:'#151517', topTx:'#FFFFFF', body:'#242428', bodyTx:'#FFFFFF', band:'#E59F3A', bandTx:'#151517' } } },
-  { re:/KENTMERE/i, preset:true, brand:'KENTMERE', short:'400', code:'KENTMERE PAN 400', batch:'K400', base:'bw',
-    can:{ tpl:'kentmere', bg:'#E6E8EC', blue:'#3B62A8', red:'#C25058', iso:'400',
-      p120:{ top:'#3B62A8', topTx:'#FFFFFF', body:'#E6E8EC', bodyTx:'#C25058', band:'#3B62A8', bandTx:'#FFFFFF' } } },
-  { re:/上海|GP3/i, preset:true, brand:'SHANGHAI', short:'GP3 100', code:'SHANGHAI GP3 100', batch:'GP3', base:'bw',
-    can:{ tpl:'cn-retro', top:'#181A1E', topTx:'#F2F2EE', body:'#EAECEB', bodyTx:'#181A1E', band:'#2C323B', bandTx:'#F2F2EE', title:'上海', sub:'GP3', iso:'100',
-      p120:{ top:'#181A1E', topTx:'#FFFFFF', body:'#EAECEB', bodyTx:'#181A1E', band:'#2C323B', bandTx:'#FFFFFF' } } },
-  { re:/公元|ERA/i, preset:true, brand:'ERA', short:'ERA 100', code:'ERA 100 PAN', batch:'ERA', base:'bw',
-    can:{ tpl:'cn-retro', top:'#1C3F7A', topTx:'#F6EFE2', body:'#EFE8D8', bodyTx:'#1C3258', band:'#B82C26', bandTx:'#FFF6E8', title:'公元', sub:'ERA', iso:'100',
-      p120:{ top:'#1C3F7A', topTx:'#F6EFE2', body:'#EFE8D8', bodyTx:'#1C3258', band:'#B82C26', bandTx:'#FFF6E8' } } }
+  { re:/CINESTILL.*(?:BWXX|XX)/i, preset:true, brand:'CineStill', short:'BwXX', code:'CineStill BwXX', batch:'5222', base:'bw',
+    can:{ tpl:'cinestill', left:'#141517', right:'#545860', tick:'#D8DCE2', iso:'BwXX',
+      p120:{ top:'#141517', topTx:'#FFFFFF', body:'#545860', bodyTx:'#FFFFFF', band:'#141517', bandTx:'#D8DCE2' } } },
+  { re:/FOMA(?:PAN)?.*100/i, preset:true, brand:'FOMA', short:'FOMA 100', code:'FOMAPAN 100 CLASSIC', batch:'F100', base:'bw',
+    can:{ tpl:'foma', bg:'#F2EFE8', bar:'#1B6B3A', tx:'#181A1C', ac:'#1B6B3A', model:'FOMAPAN', iso:'100',
+      p120:{ top:'#1B6B3A', topTx:'#FFFFFF', body:'#F2EFE8', bodyTx:'#181A1C', band:'#1B6B3A', bandTx:'#FFFFFF' } } },
+  { re:/FOMA(?:PAN)?.*200/i, preset:true, brand:'FOMA', short:'FOMA 200', code:'FOMAPAN 200 CREATIVE', batch:'F200', base:'bw',
+    can:{ tpl:'foma', bg:'#F2EFE8', bar:'#1D5DA8', tx:'#181A1C', ac:'#1D5DA8', model:'FOMAPAN', iso:'200',
+      p120:{ top:'#1D5DA8', topTx:'#FFFFFF', body:'#F2EFE8', bodyTx:'#181A1C', band:'#1D5DA8', bandTx:'#FFFFFF' } } },
+  { re:/FOMA(?:PAN)?.*400|FOMAPAN/i, preset:true, brand:'FOMA', short:'FOMA 400', code:'FOMAPAN 400 ACTION', batch:'F400', base:'bw',
+    can:{ tpl:'foma', bg:'#F2EFE8', bar:'#C62820', tx:'#181A1C', ac:'#C62820', model:'FOMAPAN', iso:'400',
+      p120:{ top:'#C62820', topTx:'#FFFFFF', body:'#F2EFE8', bodyTx:'#181A1C', band:'#C62820', bandTx:'#FFFFFF' } } },
+  { re:/ROLLEI.*RPX\s*100/i, preset:true, brand:'ROLLEI', short:'RPX 100', code:'ROLLEI RPX 100', batch:'RPX100', base:'bw',
+    can:{ tpl:'rollei', bg:'#ECEEEB', bar:'#16171A', ac:'#D42620', tx:'#16171A', model:'RPX', iso:'100',
+      p120:{ top:'#16171A', topTx:'#FFFFFF', body:'#ECEEEB', bodyTx:'#16171A', band:'#D42620', bandTx:'#FFFFFF' } } },
+  { re:/ROLLEI.*RPX\s*400/i, preset:true, brand:'ROLLEI', short:'RPX 400', code:'ROLLEI RPX 400', batch:'RPX400', base:'bw',
+    can:{ tpl:'rollei', bg:'#18191C', bar:'#2A2C32', ac:'#D42620', tx:'#F2F4F6', model:'RPX', iso:'400',
+      p120:{ top:'#18191C', topTx:'#FFFFFF', body:'#2A2C32', bodyTx:'#FFFFFF', band:'#D42620', bandTx:'#FFFFFF' } } },
+  { re:/ROLLEI.*RETRO\s*80/i, preset:true, brand:'ROLLEI', short:'RETRO 80S', code:'ROLLEI RETRO 80S', batch:'R80S', base:'bw',
+    can:{ tpl:'rollei', bg:'#1A1B1E', bar:'#C89E44', ac:'#C89E44', tx:'#F4EFE4', model:'RETRO', iso:'80S',
+      p120:{ top:'#1A1B1E', topTx:'#C89E44', body:'#2B2D32', bodyTx:'#F4EFE4', band:'#C89E44', bandTx:'#141518' } } },
+  { re:/ROLLEI.*RETRO\s*400/i, preset:true, brand:'ROLLEI', short:'RETRO 400S', code:'ROLLEI RETRO 400S', batch:'R400S', base:'bw',
+    can:{ tpl:'rollei', bg:'#181A1E', bar:'#D42620', ac:'#D42620', tx:'#F2F4F6', model:'RETRO', iso:'400S',
+      p120:{ top:'#181A1E', topTx:'#FFFFFF', body:'#25282E', bodyTx:'#FFFFFF', band:'#D42620', bandTx:'#FFFFFF' } } },
+  { re:/ADOX.*CHS|CHS\s*100/i, preset:true, brand:'ADOX', short:'CHS 100', code:'ADOX CHS 100 II', batch:'CHS100', base:'bw',
+    can:{ tpl:'foma', bg:'#F4EFE2', bar:'#C42820', tx:'#1A1816', ac:'#1A1816', model:'ADOX CHS', iso:'100',
+      p120:{ top:'#C42820', topTx:'#FFFFFF', body:'#F4EFE2', bodyTx:'#1A1816', band:'#1A1816', bandTx:'#F4EFE2' } } },
+  { re:/ADOX.*CMS|CMS\s*20/i, preset:true, brand:'ADOX', short:'CMS 20', code:'ADOX CMS 20 II', batch:'CMS20', base:'bw',
+    can:{ tpl:'rollei', bg:'#181A1E', bar:'#2E7CC8', ac:'#2E7CC8', tx:'#F2F4F8', model:'ADOX CMS', iso:'20',
+      p120:{ top:'#181A1E', topTx:'#FFFFFF', body:'#252830', bodyTx:'#FFFFFF', band:'#2E7CC8', bandTx:'#FFFFFF' } } },
+  { re:/FERRANIA.*P30|\bP30\b/i, preset:true, brand:'FERRANIA', short:'P30 80', code:'FILM FERRANIA P30', batch:'P30', base:'bw',
+    can:{ tpl:'rollei', bg:'#16171A', bar:'#C8A44C', ac:'#C8A44C', tx:'#F4EFE4', model:'FERRANIA', iso:'P30',
+      p120:{ top:'#16171A', topTx:'#C8A44C', body:'#24262B', bodyTx:'#F4EFE4', band:'#C8A44C', bandTx:'#16171A' } } },
+  { re:/SOLARIS/i, preset:true, brand:'FERRANIA', short:'SOLARIS', code:'FERRANIA SOLARIS 200', batch:'FG200', base:'c41',
+    can:{ tpl:'foma', bg:'#F5C21E', bar:'#D4261E', tx:'#181512', ac:'#1E52A8', model:'SOLARIS', iso:'200',
+      p120:{ top:'#D4261E', topTx:'#FFFFFF', body:'#F5C21E', bodyTx:'#181512', band:'#1E52A8', bandTx:'#FFFFFF' } } },
+  { re:/ORWO|WOLFEN|NC\s*500/i, preset:true, brand:'ORWO', short:'NC 500', code:'ORWO WOLFEN NC500', batch:'NC500', base:'c41',
+    can:{ tpl:'rollei', bg:'#1A2422', bar:'#E06620', ac:'#E06620', tx:'#F2EFE8', model:'WOLFEN', iso:'NC500',
+      p120:{ top:'#1A2422', topTx:'#E06620', body:'#283632', bodyTx:'#F2EFE8', band:'#E06620', bandTx:'#FFFFFF' } } }
 ];
 
 var BASE_PALETTES = {
@@ -4059,12 +4278,9 @@ function filmProfile(filmName, spec, iso){
   var raw = String(filmName || 'FILM').trim();
   var up = raw.toUpperCase();
   var isoNum = iso || guessIso(raw) || 400;
-  var matched = null;
-  for (var i = 0; i < FILM_PROFILES.length; i++) {
-    if (FILM_PROFILES[i].re.test(raw)) { matched = FILM_PROFILES[i]; break; }
-  }
+  // 先精确匹配用户自己的自定义预设，防止自定义胶卷被内置正则抢走
   var customMatched = null;
-  if (!matched && CUSTOM_PRESETS && CUSTOM_PRESETS.length) {
+  if (CUSTOM_PRESETS && CUSTOM_PRESETS.length) {
     var low = raw.toLowerCase();
     for (var ci = 0; ci < CUSTOM_PRESETS.length; ci++) {
       if (String(CUSTOM_PRESETS[ci].n || '').trim().toLowerCase() === low) {
@@ -4073,7 +4289,13 @@ function filmProfile(filmName, spec, iso){
       }
     }
   }
-  var base = matched ? matched.base : (customMatched && customMatched.base ? customMatched.base : (/(B&W|BW|MONO|PAN|SHD|GP3|TRI|TMAX|DELTA|HP5|FP4|ACROS|ORTHO)/i.test(raw) ? 'bw' : 'c41'));
+  var matched = null;
+  if (!customMatched) {
+    for (var i = 0; i < FILM_PROFILES.length; i++) {
+      if (FILM_PROFILES[i].re.test(raw)) { matched = FILM_PROFILES[i]; break; }
+    }
+  }
+  var base = customMatched && customMatched.base ? customMatched.base : (matched ? matched.base : (/(B&W|BW|MONO|PAN|SHD|GP3|TRI|TMAX|DELTA|HP5|FP4|ACROS|ORTHO|FOMA|RPX|ADOX|P30)/i.test(raw) ? 'bw' : 'c41'));
   var pal = BASE_PALETTES[base] || BASE_PALETTES.c41;
   var brand = matched ? matched.brand : (up.split(/\s+/)[0] || 'CUSTOM').slice(0, 8);
   var shortModel = matched ? matched.short : (raw.replace(new RegExp('^' + brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '').slice(0, 10) || raw.slice(0, 10));
@@ -4229,7 +4451,7 @@ function filmCanisterSVG(filmName, spec, iso, count){
       '<text x="14.2" y="35" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="3.6" fill="#179247">CH</text>' +
       '<rect x="20.8" y="24.5" width="13.6" height="36" rx="1.6" fill="' + c.pill + '"/>' +
       '<text x="27.6" y="42.5" text-anchor="middle" dominant-baseline="central" font-family="Space Mono,sans-serif" font-weight="700" font-size="6.1" fill="' + c.pillTx + '" transform="rotate(90 27.6 42.5)">' + esc(c.label) + '</text>' +
-      '<text x="39.8" y="42.5" text-anchor="middle" dominant-baseline="central" font-family="Space Mono,sans-serif" font-weight="700" font-size="5.3" fill="#FFFFFF" transform="rotate(90 39.8 42.5)">SUPERIA</text>';
+      '<text x="39.8" y="42.5" text-anchor="middle" dominant-baseline="central" font-family="Space Mono,sans-serif" font-weight="700" font-size="5.3" fill="#FFFFFF" transform="rotate(90 39.8 42.5)">' + esc(c.sideLbl || 'SUPERIA') + '</text>';
   } else if (tpl === 'fuji-c200') {
     inner =
       '<rect x="10" y="17" width="9" height="50.5" fill="#F3F5F4"/>' +
@@ -4239,8 +4461,19 @@ function filmCanisterSVG(filmName, spec, iso, count){
       '<rect x="19" y="17" width="26" height="22" fill="' + c.top + '"/>' +
       '<rect x="19" y="39" width="26" height="28.5" fill="' + c.bot + '"/>' +
       '<text x="32" y="33.2" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="12.6" fill="' + c.topTx + '">' + esc(c.iso) + '</text>' +
-      '<text x="32" y="50" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.1" fill="' + c.botTx + '">FUJICOLOR</text>' +
+      '<text x="32" y="50" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.1" fill="' + c.botTx + '">' + esc(c.sub || 'FUJICOLOR') + '</text>' +
       '<text x="32" y="59.5" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.2" fill="' + c.botTx + '">FUJIFILM</text>';
+  } else if (tpl === 'fuji-industrial') {
+    inner =
+      '<rect x="10" y="17" width="35" height="50.5" fill="' + c.bg + '"/>' +
+      '<rect x="10" y="17" width="8.5" height="50.5" fill="#179247"/>' +
+      '<text x="14.2" y="28" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="7.2" fill="#FFFFFF">36</text>' +
+      '<text x="14.2" y="61" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.2" fill="#FFFFFF">DX</text>' +
+      '<rect x="18.5" y="17" width="26.5" height="10.5" fill="' + c.band + '"/>' +
+      '<text x="31.8" y="24" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="3.9" fill="#FFFFFF">' + esc(c.sub || 'FUJICOLOR') + '</text>' +
+      '<text x="31.8" y="45" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="12.8" fill="' + c.isoCol + '">' + esc(c.iso) + '</text>' +
+      '<rect x="18.5" y="57.5" width="26.5" height="10" fill="' + c.band + '"/>' +
+      '<text x="31.8" y="64.2" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.1" fill="#FFFFFF">FUJIFILM</text>';
   } else if (tpl === 'ilford-vert') {
     inner =
       '<rect x="10" y="17" width="35" height="50.5" fill="' + c.bg + '"/>' +
@@ -4336,12 +4569,57 @@ function filmCanisterSVG(filmName, spec, iso, count){
       '<text x="27.5" y="38.5" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="6.4" fill="#A61814">彩韵</text>' +
       '<text x="27.5" y="52.8" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="12.2" fill="' + c.isoCol + '" stroke="#1A1208" stroke-width=".5">' + esc(c.iso) + '</text>' +
       '<text x="27.5" y="63.5" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.6" fill="#8E1612">C-41 36</text>';
+  } else if (tpl === 'lucky-new') {
+    inner =
+      '<rect x="10" y="17" width="35" height="50.5" fill="' + c.bg + '"/>' +
+      '<rect x="10" y="28.5" width="35" height="25.5" fill="' + c.white + '"/>' +
+      '<text x="27.5" y="25" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="5.2" fill="#FFFFFF">乐凯 LUCKY</text>' +
+      '<rect x="14" y="32" width="27" height="14.5" rx="1.6" fill="' + c.badge + '"/>' +
+      '<text x="27.5" y="42.4" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="9.4" fill="' + c.badgeTx + '">' + esc(c.iso) + '</text>' +
+      '<text x="27.5" y="51.6" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="3.9" fill="' + c.bg + '">COLOR NEGATIVE</text>' +
+      '<text x="27.5" y="62.5" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.6" fill="#FFF4E6">C-41 · 36 EXP</text>';
+  } else if (tpl === 'harman-phoenix') {
+    inner =
+      '<rect x="10" y="17" width="35" height="50.5" fill="' + c.bg + '"/>' +
+      '<polygon points="10,45 45,27 45,42 10,60" fill="' + c.wing + '" opacity=".85"/>' +
+      '<polygon points="10,55 45,38 45,44 10,61" fill="' + c.ac + '"/>' +
+      '<text x="27.5" y="24.8" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.8" letter-spacing=".5" fill="' + c.tx + '">HARMAN</text>' +
+      '<text x="27.5" y="34.5" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="' + (c.model.length > 8 ? '4.6' : '5.4') + '" fill="' + c.tx + '">' + esc(c.model) + '</text>' +
+      '<text x="27.5" y="52.5" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="12.2" fill="' + c.tx + '">' + esc(c.iso) + '</text>' +
+      '<text x="27.5" y="63.6" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.2" fill="' + c.tx + '" opacity=".88">C-41 · 135</text>';
+  } else if (tpl === 'kodak-vision') {
+    inner =
+      '<rect x="10" y="17" width="35" height="50.5" fill="' + c.bg + '"/>' +
+      '<rect x="10" y="17" width="35" height="7" fill="#F5BA16"/>' +
+      '<text x="27.5" y="22.3" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.6" fill="#141414">KODAK CINE</text>' +
+      '<rect x="10" y="24" width="35" height="9.5" fill="' + c.ac + '"/>' +
+      '<text x="27.5" y="31.2" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="6.4" fill="' + c.acTx + '">' + esc(c.stock) + '</text>' +
+      '<text x="27.5" y="45.5" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="10.2" fill="#F5F5F2">' + esc(c.label) + '</text>' +
+      '<text x="27.5" y="55.2" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.6" fill="#B8BCC4">' + esc(c.sub) + '</text>' +
+      '<rect x="13" y="60.5" width="3.5" height="2.4" rx=".4" fill="#F5BA16"/><rect x="19.5" y="60.5" width="3.5" height="2.4" rx=".4" fill="#F5BA16"/>' +
+      '<rect x="26" y="60.5" width="3.5" height="2.4" rx=".4" fill="#F5BA16"/><rect x="32.5" y="60.5" width="3.5" height="2.4" rx=".4" fill="#F5BA16"/><rect x="39" y="60.5" width="3.5" height="2.4" rx=".4" fill="#F5BA16"/>';
+  } else if (tpl === 'foma') {
+    inner =
+      '<rect x="10" y="17" width="35" height="50.5" fill="' + c.bg + '"/>' +
+      '<rect x="10" y="17" width="35" height="12.5" fill="' + c.bar + '"/>' +
+      '<rect x="10" y="56.5" width="35" height="11" fill="' + c.bar + '"/>' +
+      '<text x="27.5" y="25.2" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="5.3" fill="#FFFFFF">' + esc(c.model) + '</text>' +
+      '<text x="27.5" y="46" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="13" fill="' + c.ac + '">' + esc(c.iso) + '</text>' +
+      '<text x="27.5" y="63.6" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.5" fill="#FFFFFF">135 · 36 EXP</text>';
+  } else if (tpl === 'rollei') {
+    inner =
+      '<rect x="10" y="17" width="35" height="50.5" fill="' + c.bg + '"/>' +
+      '<rect x="10" y="17" width="4.5" height="50.5" fill="' + c.ac + '"/>' +
+      '<rect x="14.5" y="17" width="30.5" height="11" fill="' + c.bar + '"/>' +
+      '<text x="29.8" y="24.5" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="5" fill="#FFFFFF">' + esc(c.model) + '</text>' +
+      '<text x="29.8" y="44.5" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="' + (c.iso.length > 3 ? '8.4' : '12.2') + '" fill="' + c.tx + '">' + esc(c.iso) + '</text>' +
+      '<text x="29.8" y="61" text-anchor="middle" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.2" fill="' + c.ac + '">135 · 36</text>';
   } else if (tpl === 'lomo') {
     inner =
       '<rect x="10" y="17" width="35" height="50.5" fill="' + c.bg + '"/>' +
       '<rect x="10" y="17" width="5.5" height="50.5" fill="' + c.strip + '"/>' +
       '<text x="12.8" y="42.5" text-anchor="middle" dominant-baseline="central" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.2" fill="#151517" transform="rotate(90 12.8 42.5)">135 36</text>' +
-      '<text x="23.5" y="42.5" text-anchor="middle" dominant-baseline="central" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.4" fill="#D8D8D4" transform="rotate(90 23.5 42.5)">COLOR PRINT</text>' +
+      '<text x="23.5" y="42.5" text-anchor="middle" dominant-baseline="central" font-family="Space Mono,sans-serif" font-weight="700" font-size="4.4" fill="#D8D8D4" transform="rotate(90 23.5 42.5)">' + esc(c.sub || 'COLOR PRINT') + '</text>' +
       '<text x="35.5" y="42.5" text-anchor="middle" dominant-baseline="central" font-family="Space Mono,sans-serif" font-weight="700" font-size="12.8" fill="' + c.tx + '" transform="rotate(90 35.5 42.5)">' + esc(c.iso) + '</text>';
   } else if (tpl === 'kentmere') {
     inner =
@@ -4494,11 +4772,10 @@ function framesHTML(roll, fw, pickOnly){
     var picked = !!meta.pick;
     var hasNote = !!(meta.ap || meta.sh || meta.note);
     var lbl = is120 ? ('◀ ' + (i + 1) + ' ▶') : ('▲ ' + fr[i].label);
-    html += '<button class="fr' + (pickOnly && !picked ? ' fr-dim' : '') + '" data-act="frame" data-roll="' + roll.id + '" data-i="' + i + '" ' +
+    html += '<button class="fr' + (picked ? ' fr-picked' : '') + (pickOnly && !picked ? ' fr-dim' : '') + '" data-act="frame" data-roll="' + roll.id + '" data-i="' + i + '" ' +
             'aria-label="第 ' + esc(fr[i].label) + ' 格">' +
             '<span class="frbox" style="width:' + fw + 'px;height:' + fh + 'px">' +
               frameInner(roll, fr[i], 'thumbs', fw, fh) +
-              (picked ? '<span class="fr-pick">' + greaseCircleSVG() + '</span>' : '') +
               (hasNote ? '<span class="fr-note-dot" title="有曝光笔记"></span>' : '') +
             '</span>' +
             '<span class="frnum">' + esc(lbl) + '</span>' +
@@ -4562,7 +4839,7 @@ function stripHTML(roll, fw, pickOnly){
    ============================================================ */
 var CS_PER_ROW = 8;
 
-function contactSheetHTML(roll, fw, maxRows, showNums){
+function contactSheetHTML(roll, fw, maxRows, showNums, showPick){
   var fr = frames(roll);
   if (!fr.length) return '<div class="cs"><div class="cs-empty">还没有照片</div></div>';
 
@@ -4598,7 +4875,7 @@ function contactSheetHTML(roll, fw, maxRows, showNums){
       var cell = cells[k];
       if (cell.fr) {
         var numTxt = is120 ? ('◀' + (k + 1) + '▶') : cell.fr.label;
-        var isPicked = !!getFrameMeta(roll, k).pick;
+        var isPicked = !!showPick && !!getFrameMeta(roll, k).pick;
         out += '<div class="cs-cell">' +
           '<div class="cs-f" style="width:' + fw + 'px;height:' + fh + 'px">' +
             frameInner(roll, cell.fr, 'thumbs', fw, fh) +
@@ -4695,8 +4972,10 @@ var state = {
   wmPort:null,          // 边框方向：null 自动 / true 强制竖构图
   wmCanister:true,      // 边框右下角微型暗盒印章
   wmNote:true,          // 边框印出单格曝光参数
+  overviewShowPick:false, // 总览大图默认不印红笔圈，需要时手动开启
   stripPicks:[],        // 底片长条拼图选中的格索引
   stripDir:'h',         // 底片长条方向：h 横向 | v 竖向
+  stripShowPick:false,  // 底片长条拼图默认不印红笔圈，需要时手动开启
   statsYear:'all',      // 统计面板年份筛选
   lightbox:null,        // { roll, idx, light, scale, tx, ty }
   importKeep:false,
@@ -5584,21 +5863,50 @@ var FILM_BRANDS = [
     { n:'KODAK TRI-X 400',        s:'135', iso:400  },
     { n:'KODAK T-MAX 100',        s:'135', iso:100  },
     { n:'KODAK T-MAX 400',        s:'135', iso:400  },
-    { n:'KODAK T-MAX P3200',      s:'135', iso:3200 }
+    { n:'KODAK T-MAX P3200',      s:'135', iso:3200 },
+    { n:'KODAK VISION3 50D',      s:'135', iso:50   },
+    { n:'KODAK VISION3 200T',     s:'135', iso:200  },
+    { n:'KODAK VISION3 250D',     s:'135', iso:250  },
+    { n:'KODAK VISION3 500T',     s:'135', iso:500  },
+    { n:'KODAK DOUBLE-X 5222',    s:'135', iso:250  },
+    { n:'KODAK GOLD 100',         s:'135', iso:100  },
+    { n:'KODAK GOLD 400',         s:'135', iso:400  },
+    { n:'KODAK MAX 800',          s:'135', iso:800  },
+    { n:'KODAK PORTRA 160NC',     s:'120', iso:160  },
+    { n:'KODAK PORTRA 400VC',     s:'120', iso:400  },
+    { n:'KODAK KODACHROME 64',    s:'135', iso:64   },
+    { n:'KODAK PLUS-X 125',       s:'135', iso:125  }
   ]},
   { b:'富士', list:[
-    { n:'FUJIFILM PRO 400H',            s:'120', iso:400  },
-    { n:'FUJIFILM PROVIA 100F',         s:'120', iso:100  },
-    { n:'FUJIFILM PROVIA 400X',         s:'135', iso:400  },
-    { n:'FUJIFILM VELVIA 50',           s:'120', iso:50   },
-    { n:'FUJIFILM VELVIA 100',          s:'135', iso:100  },
-    { n:'FUJIFILM NEOPAN 100 ACROS II', s:'135', iso:100  },
-    { n:'FUJIFILM SUPERIA X-TRA 400',   s:'135', iso:400  },
-    { n:'FUJIFILM SUPERIA PREMIUM 400', s:'135', iso:400  },
-    { n:'FUJIFILM C200',                s:'135', iso:200  },
-    { n:'FUJIFILM ETERNA 500T',         s:'135', iso:500  }
+    { n:'FUJICOLOR 100',                   s:'135', iso:100  },
+    { n:'FUJIFILM C200',                   s:'135', iso:200  },
+    { n:'FUJIFILM 200',                    s:'135', iso:200  },
+    { n:'FUJIFILM 400',                    s:'135', iso:400  },
+    { n:'FUJIFILM SUPERIA X-TRA 400',      s:'135', iso:400  },
+    { n:'FUJIFILM SUPERIA PREMIUM 400',    s:'135', iso:400  },
+    { n:'FUJIFILM PRO 400H',               s:'120', iso:400  },
+    { n:'FUJICOLOR PRO 160NS',             s:'120', iso:160  },
+    { n:'FUJIFILM PROVIA 100F',            s:'120', iso:100  },
+    { n:'FUJIFILM PROVIA 400X',            s:'135', iso:400  },
+    { n:'FUJIFILM VELVIA 50',              s:'120', iso:50   },
+    { n:'FUJIFILM VELVIA 100',             s:'135', iso:100  },
+    { n:'FUJIFILM NEOPAN 100 ACROS II',    s:'135', iso:100  },
+    { n:'FUJICOLOR INDUSTRIAL 400',        s:'135', iso:400  },
+    { n:'FUJICOLOR SUPERIA 100',           s:'135', iso:100  },
+    { n:'FUJICOLOR SUPERIA 200',           s:'135', iso:200  },
+    { n:'FUJICOLOR SUPERIA VENUS 800',     s:'135', iso:800  },
+    { n:'FUJICOLOR NATURA 1600',           s:'135', iso:1600 },
+    { n:'FUJICOLOR REALA 100',             s:'135', iso:100  },
+    { n:'FUJICHROME ASTIA 100F',           s:'120', iso:100  },
+    { n:'FUJICHROME SENSIA 100',           s:'135', iso:100  },
+    { n:'FUJIFILM NEOPAN 400 PRESTO',      s:'135', iso:400  },
+    { n:'FUJIFILM NEOPAN 1600 PRESTO',     s:'135', iso:1600 },
+    { n:'FUJIFILM ETERNA 500T',            s:'135', iso:500  }
   ]},
-  { b:'伊尔福', list:[
+  { b:'伊尔福 & 哈曼', list:[
+    { n:'HARMAN PHOENIX II 200',          s:'135', iso:200  },
+    { n:'HARMAN PHOENIX 200',             s:'135', iso:200  },
+    { n:'HARMAN RED 125',                 s:'135', iso:125  },
     { n:'ILFORD HP5 PLUS',                s:'135', iso:400  },
     { n:'ILFORD FP4 PLUS',                s:'135', iso:125  },
     { n:'ILFORD PAN F PLUS',              s:'135', iso:50   },
@@ -5609,7 +5917,23 @@ var FILM_BRANDS = [
     { n:'ILFORD SFX 200',                 s:'135', iso:200  },
     { n:'ILFORD ORTHO PLUS',              s:'135', iso:80   },
     { n:'ILFORD PAN 100',                 s:'135', iso:100  },
-    { n:'ILFORD PAN 400',                 s:'135', iso:400  }
+    { n:'ILFORD PAN 400',                 s:'135', iso:400  },
+    { n:'KENTMERE PAN 100',               s:'135', iso:100  },
+    { n:'KENTMERE PAN 200',               s:'135', iso:200  },
+    { n:'KENTMERE PAN 400',               s:'135', iso:400  }
+  ]},
+  { b:'乐凯 & 国产', list:[
+    { n:'乐凯 C200',      s:'135', iso:200 },
+    { n:'乐凯 C400',      s:'135', iso:400 },
+    { n:'乐凯 SHD 100',   s:'135', iso:100 },
+    { n:'乐凯 SHD 400',   s:'135', iso:400 },
+    { n:'乐凯 彩韵 200',  s:'135', iso:200 },
+    { n:'乐凯 彩韵 400',  s:'135', iso:400 },
+    { n:'乐凯 SUPER 200', s:'135', iso:200 },
+    { n:'乐凯 PAN 100',   s:'135', iso:100 },
+    { n:'上海 GP3 100',   s:'120', iso:100 },
+    { n:'上海 GP3 400',   s:'135', iso:400 },
+    { n:'公元 ERA 100',   s:'120', iso:100 }
   ]},
   { b:'柯尼卡', list:[
     { n:'KONICA CENTURIA 100', s:'135', iso:100 },
@@ -5617,32 +5941,54 @@ var FILM_BRANDS = [
     { n:'KONICA CENTURIA 400', s:'135', iso:400 },
     { n:'KONICA CENTURIA 800', s:'135', iso:800 },
     { n:'KONICA VX 200',       s:'135', iso:200 },
-    { n:'KONICA VX 400',       s:'135', iso:400 }
+    { n:'KONICA VX 400',       s:'135', iso:400 },
+    { n:'KONICA IMPRESSA 50',  s:'135', iso:50  },
+    { n:'KONICA PRO 160',      s:'120', iso:160 },
+    { n:'KONICA SINBI 100',    s:'135', iso:100 }
   ]},
   { b:'爱克发', list:[
     { n:'AGFA VISTA 100',      s:'135', iso:100 },
     { n:'AGFA VISTA 200',      s:'135', iso:200 },
     { n:'AGFA VISTA 400',      s:'135', iso:400 },
     { n:'AGFA ULTRA 100',      s:'135', iso:100 },
+    { n:'AGFA OPTIMA 100',     s:'135', iso:100 },
+    { n:'AGFA OPTIMA 400',     s:'135', iso:400 },
+    { n:'AGFA PORTRAIT 160',   s:'135', iso:160 },
     { n:'AGFA PRECISA 100',    s:'135', iso:100 },
     { n:'AGFA CT PRECISA 100', s:'135', iso:100 },
     { n:'AGFA RSX II 100',     s:'135', iso:100 },
     { n:'AGFA APX 100',        s:'135', iso:100 },
-    { n:'AGFA APX 400',        s:'135', iso:400 }
+    { n:'AGFA APX 400',        s:'135', iso:400 },
+    { n:'AGFA SCALA 200X',     s:'135', iso:200 }
   ]},
-  { b:'乐凯', list:[
-    { n:'乐凯 SHD 100',  s:'135', iso:100 },
-    { n:'乐凯 SHD 400',  s:'135', iso:400 },
-    { n:'乐凯 彩韵 200', s:'135', iso:200 },
-    { n:'乐凯 彩韵 400', s:'135', iso:400 }
+  { b:'Lomography', list:[
+    { n:'LOMOGRAPHY CN 100',      s:'135', iso:100 },
+    { n:'LOMOGRAPHY CN 400',      s:'135', iso:400 },
+    { n:'LOMOGRAPHY CN 800',      s:'135', iso:800 },
+    { n:'LOMOCHROME PURPLE',      s:'135', iso:400 },
+    { n:'LOMOCHROME METROPOLIS',  s:'135', iso:400 },
+    { n:'LOMOCHROME TURQUOISE',   s:'135', iso:400 },
+    { n:'LOMOGRAPHY REDSCALE XR', s:'135', iso:200 },
+    { n:'LOMOGRAPHY LADY GREY 400', s:'135', iso:400 },
+    { n:'LOMOGRAPHY POTSDAM 100', s:'135', iso:100 }
   ]},
-  { b:'其他', list:[
-    { n:'CineStill 800T', s:'135', iso:800 },
-    { n:'CineStill 50D',  s:'135', iso:50  },
-    { n:'LOMO CN 400',    s:'135', iso:400 },
-    { n:'KENTMERE 400',   s:'135', iso:400 },
-    { n:'上海 GP3 100',   s:'120', iso:100 },
-    { n:'公元 ERA 100',   s:'120', iso:100 }
+  { b:'电影 & 欧洲经典', list:[
+    { n:'CineStill 800T',        s:'135', iso:800 },
+    { n:'CineStill 400D',        s:'135', iso:400 },
+    { n:'CineStill 50D',         s:'135', iso:50  },
+    { n:'CineStill BwXX',        s:'135', iso:250 },
+    { n:'FOMAPAN 100 CLASSIC',   s:'135', iso:100 },
+    { n:'FOMAPAN 200 CREATIVE',  s:'135', iso:200 },
+    { n:'FOMAPAN 400 ACTION',    s:'135', iso:400 },
+    { n:'ROLLEI RPX 100',        s:'135', iso:100 },
+    { n:'ROLLEI RPX 400',        s:'135', iso:400 },
+    { n:'ROLLEI RETRO 80S',      s:'135', iso:80  },
+    { n:'ROLLEI RETRO 400S',     s:'135', iso:400 },
+    { n:'ADOX CHS 100 II',       s:'135', iso:100 },
+    { n:'ADOX CMS 20 II',        s:'135', iso:20  },
+    { n:'FERRANIA P30',          s:'135', iso:80  },
+    { n:'FERRANIA SOLARIS 200',  s:'135', iso:200 },
+    { n:'ORWO WOLFEN NC500',     s:'135', iso:400 }
   ]}
 ];
 
@@ -5819,7 +6165,7 @@ function sheetFrame(rollId, idx){
     '<div class="frame-nav">' +
       '<button class="iconbtn" data-act="frameNav" data-roll="' + r.id + '" data-i="' + (idx - 1) + '"' +
         (idx <= 0 ? ' disabled style="opacity:.35"' : '') + ' aria-label="上一格">' + I.left + '</button>' +
-      '<span class="fn-pos">' + (r.spec === '120' ? ('◀ ' + (idx + 1) + ' ▶') : ('#' + esc(fr.label))) +
+      '<span class="fn-pos">' + (picked ? '<span class="fn-pick-dot" title="已红笔圈选"></span>' : '') + (r.spec === '120' ? ('◀ ' + (idx + 1) + ' ▶') : ('#' + esc(fr.label))) +
         '<small>' + (idx + 1) + ' / ' + all.length + '</small></span>' +
       '<button class="iconbtn" data-act="frameNav" data-roll="' + r.id + '" data-i="' + (idx + 1) + '"' +
         (idx >= all.length - 1 ? ' disabled style="opacity:.35"' : '') + ' aria-label="下一格">' + I.right + '</button>' +
@@ -5827,7 +6173,6 @@ function sheetFrame(rollId, idx){
     '<button class="framebig-btn" data-act="openLightbox" data-roll="' + r.id + '" data-i="' + idx + '" aria-label="全屏观片台">' +
       '<div class="framebig">' +
         frameInner(r, fr, 'photos') +
-        (picked ? '<span class="fr-pick">' + greaseCircleSVG() + '</span>' : '') +
         '<span class="framebig-zoom">' + I.expand + '观片台</span>' +
       '</div>' +
     '</button>' +
@@ -5872,7 +6217,7 @@ function sheetOverview(rollId){
   var picks = rollPickCount(r);
   return '<div class="grab"></div>' +
     '<h3>胶卷总览大图</h3>' +
-    '<p class="sh-sub">整卷按 8 格一行铺成接触印相，带真实型号片边边字、暗盒标识与红笔圈选标记。</p>' +
+    '<p class="sh-sub">整卷按 8 格一行铺成接触印相，带真实型号片边边字与暗盒标识。</p>' +
     '<div class="poster">' +
       '<div class="poster-hd">' +
         '<span class="can-wrap can-poster">' + filmCanisterSVG(r.film, r.spec, r.iso, fr.length) + '</span>' +
@@ -5883,13 +6228,19 @@ function sheetOverview(rollId){
         '</div>' +
         '<div class="pn">' + r.spec + '<br>ISO ' + r.iso + '<br>' + fr.length + ' EXP</div>' +
       '</div>' +
-      contactSheetHTML(r, 34, 6, true) +
+      contactSheetHTML(r, 34, 6, true, !!state.overviewShowPick) +
       '<div class="poster-ft"><span>' + r.segs.length + ' 段 · ' +
         r.segs.map(function(s){ return s.loc; }).join(' / ') + '</span><span>菲林档案</span></div>' +
     '</div>' +
+    (picks > 0
+      ? '<div class="field" style="margin-top:12px"><div class="chiprow">' +
+          '<button class="chip" data-act="overviewTogglePick" aria-pressed="' + (!!state.overviewShowPick) + '">' +
+            I.mark + '印出暗房红笔圈 (' + picks + ')</button>' +
+        '</div></div>'
+      : '') +
     '<div class="exportmeta">' +
       '<span>8 格一行 · 真实片边字</span><span>JPG</span><span>' + srcLabel(r.source) + '</span>' +
-      (picks ? '<span>含 ' + picks + ' 处红笔圈选</span>' : '<span>含暗盒与地点</span>') +
+      (picks && state.overviewShowPick ? '<span>含 ' + picks + ' 处红笔圈选</span>' : '<span>含暗盒与地点</span>') +
     '</div>' +
     '<div class="sheet-actions">' +
       '<button class="btn ghost" data-act="closeSheet">取消</button>' +
@@ -6084,9 +6435,8 @@ function sheetStripExport(rollId){
       (on ? '<span class="sp-ord">' + (pos + 1) + '</span>' : '') +
       '<span class="sp-f">' +
         frameInner(r, f, 'thumbs', 72, 54) +
-        (isFav ? '<span class="cs-pick">' + greaseCircleSVG() + '</span>' : '') +
       '</span>' +
-      '<span class="sp-n">#' + esc(f.label) + '</span>' +
+      '<span class="sp-n">' + (isFav ? '<span class="sp-fav-dot"></span>' : '') + '#' + esc(f.label) + '</span>' +
     '</button>';
   }).join('');
 
@@ -6105,6 +6455,7 @@ function sheetStripExport(rollId){
       '<div class="chiprow">' +
         '<button class="chip" data-act="stripPickFour" data-roll="' + r.id + '">前 4 格</button>' +
         (favs.length ? '<button class="chip" data-act="stripPickFav" data-roll="' + r.id + '">' + I.mark + '选红笔精选 (' + Math.min(6, favs.length) + ')</button>' : '') +
+        (favs.length ? '<button class="chip" data-act="stripTogglePick" aria-pressed="' + (!!state.stripShowPick) + '">' + I.mark + '印出红笔圈</button>' : '') +
         '<button class="chip" data-act="stripPickClear" data-roll="' + r.id + '">清空选择</button>' +
       '</div>' +
       '<div class="sp-grid">' + cells + '</div>' +
@@ -6750,7 +7101,7 @@ function drawCanisterCanvas(g, x, y, w, h, roll, count){
       rtxt('CH', 14.2, 33.5, 0, 3.6, '#179247');
       g.fillStyle = c.pill; roundRect(g, 20.8, 24.5, 13.6, 36, 1.6);
       rtxt(c.label, 27.6, 42.5, 90, 6.1, c.pillTx);
-      rtxt('SUPERIA', 39.8, 42.5, 90, 5.3, '#FFFFFF');
+      rtxt(c.sideLbl || 'SUPERIA', 39.8, 42.5, 90, 5.3, '#FFFFFF');
     } else if (tpl === 'fuji-c200') {
       g.fillStyle = '#F3F5F4'; g.fillRect(10, 17, 9, 50.5);
       g.fillStyle = '#179247'; g.fillRect(10, 35, 9, 32.5);
@@ -6759,8 +7110,18 @@ function drawCanisterCanvas(g, x, y, w, h, roll, count){
       g.fillStyle = c.top; g.fillRect(19, 17, 26, 22);
       g.fillStyle = c.bot; g.fillRect(19, 39, 26, 28.5);
       rtxt(c.iso, 32, 29, 0, 12.6, c.topTx);
-      rtxt('FUJICOLOR', 32, 48, 0, 4.1, c.botTx);
+      rtxt(c.sub || 'FUJICOLOR', 32, 48, 0, 4.1, c.botTx);
       rtxt('FUJIFILM', 32, 57.5, 0, 4.2, c.botTx);
+    } else if (tpl === 'fuji-industrial') {
+      g.fillStyle = c.bg; g.fillRect(10, 17, 35, 50.5);
+      g.fillStyle = '#179247'; g.fillRect(10, 17, 8.5, 50.5);
+      rtxt('36', 14.2, 26, 0, 7.2, '#FFFFFF');
+      rtxt('DX', 14.2, 59, 0, 4.2, '#FFFFFF');
+      g.fillStyle = c.band; g.fillRect(18.5, 17, 26.5, 10.5);
+      rtxt(c.sub || 'FUJICOLOR', 31.8, 22.2, 0, 3.9, '#FFFFFF');
+      rtxt(c.iso, 31.8, 41.5, 0, 12.8, c.isoCol);
+      g.fillStyle = c.band; g.fillRect(18.5, 57.5, 26.5, 10);
+      rtxt('FUJIFILM', 31.8, 62.4, 0, 4.1, '#FFFFFF');
     } else if (tpl === 'ilford-vert') {
       g.fillStyle = c.bg; g.fillRect(10, 17, 35, 50.5);
       g.fillStyle = c.ac; g.fillRect(10, 17, 5.2, 50.5);
@@ -6844,11 +7205,54 @@ function drawCanisterCanvas(g, x, y, w, h, roll, count){
       rtxt('彩韵', 27.5, 36.5, 0, 6.4, '#A61814');
       rtxt(c.iso, 27.5, 49.5, 0, 12.2, c.isoCol, '#1A1208');
       rtxt('C-41 36', 27.5, 61.5, 0, 4.6, '#8E1612');
+    } else if (tpl === 'lucky-new') {
+      g.fillStyle = c.bg; g.fillRect(10, 17, 35, 50.5);
+      g.fillStyle = c.white; g.fillRect(10, 28.5, 35, 25.5);
+      rtxt('乐凯 LUCKY', 27.5, 23, 0, 5.2, '#FFFFFF');
+      g.fillStyle = c.badge; roundRect(g, 14, 32, 27, 14.5, 1.6);
+      rtxt(c.iso, 27.5, 39.4, 0, 9.4, c.badgeTx);
+      rtxt('COLOR NEGATIVE', 27.5, 50.2, 0, 3.8, c.bg);
+      rtxt('C-41 · 36 EXP', 27.5, 60.8, 0, 4.6, '#FFF4E6');
+    } else if (tpl === 'harman-phoenix') {
+      g.fillStyle = c.bg; g.fillRect(10, 17, 35, 50.5);
+      g.save(); g.globalAlpha = 0.85; g.fillStyle = c.wing;
+      g.beginPath(); g.moveTo(10, 45); g.lineTo(45, 27); g.lineTo(45, 42); g.lineTo(10, 60); g.closePath(); g.fill();
+      g.restore();
+      g.fillStyle = c.ac;
+      g.beginPath(); g.moveTo(10, 55); g.lineTo(45, 38); g.lineTo(45, 44); g.lineTo(10, 61); g.closePath(); g.fill();
+      rtxt('HARMAN', 27.5, 23, 0, 4.8, c.tx);
+      rtxt(c.model, 27.5, 32.5, 0, c.model.length > 8 ? 4.6 : 5.4, c.tx);
+      rtxt(c.iso, 27.5, 49, 0, 12.2, c.tx);
+      rtxt('C-41 · 135', 27.5, 61.5, 0, 4.2, c.tx);
+    } else if (tpl === 'kodak-vision') {
+      g.fillStyle = c.bg; g.fillRect(10, 17, 35, 50.5);
+      g.fillStyle = '#F5BA16'; g.fillRect(10, 17, 35, 7);
+      rtxt('KODAK CINE', 27.5, 20.6, 0, 4.6, '#141414');
+      g.fillStyle = c.ac; g.fillRect(10, 24, 35, 9.5);
+      rtxt(c.stock, 27.5, 29, 0, 6.4, c.acTx);
+      rtxt(c.label, 27.5, 42.5, 0, 10.2, '#F5F5F2');
+      rtxt(c.sub, 27.5, 53.5, 0, 4.6, '#B8BCC4');
+      g.fillStyle = '#F5BA16';
+      for (var vx = 13; vx <= 39; vx += 6.5) roundRect(g, vx, 60.5, 3.5, 2.4, 0.4);
+    } else if (tpl === 'foma') {
+      g.fillStyle = c.bg; g.fillRect(10, 17, 35, 50.5);
+      g.fillStyle = c.bar; g.fillRect(10, 17, 35, 12.5);
+      g.fillStyle = c.bar; g.fillRect(10, 56.5, 35, 11);
+      rtxt(c.model, 27.5, 23.2, 0, 5.3, '#FFFFFF');
+      rtxt(c.iso, 27.5, 42.5, 0, 13, c.ac);
+      rtxt('135 · 36 EXP', 27.5, 62, 0, 4.5, '#FFFFFF');
+    } else if (tpl === 'rollei') {
+      g.fillStyle = c.bg; g.fillRect(10, 17, 35, 50.5);
+      g.fillStyle = c.ac; g.fillRect(10, 17, 4.5, 50.5);
+      g.fillStyle = c.bar; g.fillRect(14.5, 17, 30.5, 11);
+      rtxt(c.model, 29.8, 22.6, 0, 5, '#FFFFFF');
+      rtxt(c.iso, 29.8, 41.5, 0, c.iso.length > 3 ? 8.4 : 12.2, c.tx);
+      rtxt('135 · 36', 29.8, 59.5, 0, 4.2, c.ac);
     } else if (tpl === 'lomo') {
       g.fillStyle = c.bg; g.fillRect(10, 17, 35, 50.5);
       g.fillStyle = c.strip; g.fillRect(10, 17, 5.5, 50.5);
       rtxt('135 36', 12.8, 42.5, 90, 4.2, '#151517');
-      rtxt('COLOR PRINT', 23.5, 42.5, 90, 4.4, '#D8D8D4');
+      rtxt(c.sub || 'COLOR PRINT', 23.5, 42.5, 90, 4.4, '#D8D8D4');
       rtxt(c.iso, 35.5, 42.5, 90, 12.8, c.tx);
     } else if (tpl === 'kentmere') {
       g.fillStyle = c.bg; g.fillRect(10, 17, 35, 50.5);
@@ -7147,7 +7551,7 @@ function Exporter_safeName(s){
 /* 整卷总览大图：真实接触印相。
    包含：片头 135 暗盒/120 卷轴、真实片基色调、KS-1870 立体冲孔齿孔（120 无齿孔）、
    每条片边重复曝光的胶卷型号边字、红笔圈选标记、帧号箭头与 DX 编码。 */
-function renderOverview(roll, imgs){
+function renderOverview(roll, imgs, showPick){
   var N = imgs.length;
   if (!N) return null;
 
@@ -7277,7 +7681,7 @@ function renderOverview(roll, imgs){
       g.lineWidth = 1.2;
       g.strokeRect(fx + .5, fy + .5, fw - 1, fh - 1);
 
-      if (getFrameMeta(roll, k).pick) {
+      if (showPick && getFrameMeta(roll, k).pick) {
         drawGreaseCircleCanvas(g, fx, fy, fw, fh);
       }
 
@@ -7324,7 +7728,7 @@ function exportOverviewToAlbum(rollId){
   toast('正在生成 ' + fr.length + ' 格…');
   Promise.all(fr.map(function(f){ return frameImage(r, f, 'thumbs'); }))
     .then(function(imgs){
-      var c = renderOverview(r, imgs);
+      var c = renderOverview(r, imgs, !!state.overviewShowPick);
       if (!c) { toast('没有可导出的画面'); return; }
       var dataUrl = c.toDataURL('image/jpeg', 0.9);
       Native.saveToAlbum(dataUrl, Exporter_safeName(r.film + '_' + r.primary + '_总览' + exportStamp()));
@@ -7336,7 +7740,7 @@ function exportOverviewToAlbum(rollId){
 }
 
 /* ---------- 3–6 格电影感底片长条拼图导出 ---------- */
-function renderStripExport(roll, indices, imgs, dir){
+function renderStripExport(roll, indices, imgs, dir, showPick){
   var N = imgs.length;
   if (!N) return null;
   var P = filmProfile(roll.film, roll.spec, roll.iso);
@@ -7396,7 +7800,7 @@ function renderStripExport(roll, indices, imgs, dir){
       g.strokeStyle = 'rgba(0,0,0,.62)';
       g.lineWidth = 2;
       g.strokeRect(fx + 1, fy + 1, fw - 2, fh - 2);
-      if (getFrameMeta(roll, k).pick) drawGreaseCircleCanvas(g, fx, fy, fw, fh);
+      if (showPick && getFrameMeta(roll, k).pick) drawGreaseCircleCanvas(g, fx, fy, fw, fh);
 
       g.save();
       g.fillStyle = P.pal.txt;
@@ -7445,7 +7849,7 @@ function renderStripExport(roll, indices, imgs, dir){
       g.strokeStyle = 'rgba(0,0,0,.62)';
       g.lineWidth = 2;
       g.strokeRect(fx2 + 1, fy2 + 1, fw - 2, fh - 2);
-      if (getFrameMeta(roll, kj).pick) drawGreaseCircleCanvas(g, fx2, fy2, fw, fh);
+      if (showPick && getFrameMeta(roll, kj).pick) drawGreaseCircleCanvas(g, fx2, fy2, fw, fh);
 
       g.fillStyle = P.pal.txt;
       g.globalAlpha = 0.88;
@@ -7494,7 +7898,7 @@ function exportStripToAlbum(rollId, indices, dir){
   toast('正在生成 ' + picked.length + ' 格底片长条…');
   Promise.all(picked.map(function(i){ return frameImage(r, frs[i], 'photos'); }))
     .then(function(imgs){
-      var c = renderStripExport(r, picked, imgs, dir);
+      var c = renderStripExport(r, picked, imgs, dir, !!state.stripShowPick);
       if (!c) return;
       var dataUrl = c.toDataURL('image/jpeg', 0.92);
       Native.saveToAlbum(dataUrl, Exporter_safeName(r.film + '_长条_' + picked.length + '格' + exportStamp()));
@@ -9076,6 +9480,16 @@ document.getElementById('phone').addEventListener('click', function(e){
       renderSheet();
       break;
     }
+
+    case 'stripTogglePick':
+      state.stripShowPick = !state.stripShowPick;
+      renderSheet();
+      break;
+
+    case 'overviewTogglePick':
+      state.overviewShowPick = !state.overviewShowPick;
+      renderSheet();
+      break;
 
     case 'stripPickClear':
       state.stripPicks = [];
